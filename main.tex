@@ -1,0 +1,88 @@
+\documentclass{xdupgthesis}
+\usepackage[table]{xcolor}
+\usepackage{hyperref}
+\usepackage[counterclockwise]{rotating}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{amssymb}
+\usepackage{multicol}
+\usepackage{balance}
+\usepackage{lipsum}
+\usepackage{graphicx}
+\usepackage{ulem}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{subcaption}
+\usepackage{multirow} 
+\usepackage{makecell} 
+\usepackage{array}
+\usepackage{longtable}
+%\usepackage[boxed,commentsnumbered,linesnumberedhidden,lined]{algorithm2e}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable}
+\usepackage{caption}
+\usepackage{diagbox}
+\usepackage{makecell}
+\usepackage{changepage}
+\xdusetup{
+style = {
+    customize-edubg = false,
+    customize-resresult = false,    
+    customize-loa = false,
+    customize-los = true,
+    title-row-los = true,
+    title-row-loa = true, 
+  },
+  info = {
+    degree-type = {专业},
+    clc = {TP391},
+    title = {星载分布式实时系统的任务调度研究},
+    title* = {Research on Task Scheduling in Satellite-borne Distributed Real-time Systems},
+    author = {冯丹},
+    author* = {Feng Dan},
+    graduate-type = {博士},
+    department = {计算机科学与技术学院},%学院
+    %major = {计算机科学与技术},%学术论文信息
+    %major* = {Computer Science and Technology},
+    %sub-major = {计算机系统结构},
+    domain = 电子信息,%专业论文信息
+    degree = {电子信息博士},
+    degree* = {Electronic Information},
+    student-id = {19032110650},
+    supervisor = {田聪},
+    supervisor* = {Tian Cong},
+    supv-title = {教授},
+    supv-title* = {Professor},
+    supervisor-enterprise  = {刘波},
+    supervisor-enterprise*  = {Liu Bo},
+    supervisor-enterprise-title  = {研究员},
+    supervisor-enterprise-title*  = {Research Fellow},
+    submit-date = {2026-3},
+    bib-resource = {ref.bib},
+    abstract = {chapters/abstract_zh.tex},
+    abstract* = {chapters/abstract_en.tex},
+    loa = {chapters/abbreviations.tex},
+    los = {chapters/symbol.tex},
+    keywords = {星载分布式实时系统， 容错调度， 主副版本， 多目标优化， 进化算法， 动态调度},
+    keywords* = {Onboard distributed real-time system, Fault-tolerant scheduling, Primary/backup, Multi-objective optimization, Evolutionary algorithm, Dynamic scheduling},
+    acknowledgements = {chapters/acknowledge.tex},
+    bio = {chapters/resume.tex}
+  }
+}
+\begin{document}
+
+% 临时解决\cite{}没有自动补全提示的问题
+% 详见 https://github.com/note286/xduts/discussions/157
+\iffalse
+  \addbibresource{ref.bib}
+\fi
+
+\include{chapters/intro}
+\include{chapters/method2}
+\include{chapters/method3}
+\include{chapters/method4}
+\include{chapters/method5}
+%\include{chapters/conclusion}
+
+
+\end{document}

@@ -1,0 +1,148 @@
+\NewTblrTheme { losloatheme }
+  {
+    \DefTblrTemplate { caption-tag   } { default } { }
+    \DefTblrTemplate { caption-sep   } { default } { }
+    \DefTblrTemplate { caption-text  } { default } { }
+    \DefTblrTemplate { conthead-text } { default } { }
+    \DefTblrTemplate { contfoot-text } { default } { }
+  }
+\begin{longtblr}[
+    entry   = none,
+    theme   = losloatheme,
+  ]{
+    colspec  = { Q[l,h] X[l] X[l] },
+    rowhead  = 1,
+    rows     = { font = \rmfamily \zihao{-4} },
+    rows     = { abovesep = 1.5pt, belowsep = 1.5pt },
+  }
+  符号 & 含义 & 单位/取值说明 \\
+  $P_k$                  & 第 $k$ 个计算单元            & $-$ \\
+  $PU$                   & 计算单元集合                 & $\{P_1,\ldots,P_m\}$ \\
+  $O_k^C$                & 计算单元 $P_k$ 的定点计算能力  & MIPS \\
+  $O_k^D$                & 计算单元 $P_k$ 的浮点计算能力  & MFLOPS \\
+  $O_k^F$                & 计算单元 $P_k$ 的智能计算能力  & TOPS \\
+  $N(P_k^C)$             & 计算单元 $P_k$ 中 CPU 核心数  & $-$ \\
+  $N(P_k^D)$             & 计算单元 $P_k$ 中 DSP 核心数  & $-$ \\
+  $N(P_k^F)$             & 计算单元 $P_k$ 中 AI 核心数   & $-$ \\
+  $C_k$                  & 计算单元 $P_k$ 的通信能力描述  & 包含链路中转信息 \\
+  $r_i$                  & 链路中转性能描述              & $[NS_i, c_i, t_{di}]$ \\
+  $NS_i$                 & 中转节点编号                 & $-$ \\
+  $c_i$                  & 中转节点通信能力              & kbps \\
+  $t_{di}$               & 中转节点延时                 & ms \\
+  $route\_map(i,j)$ & 节点 $i$ 到 $j$ 的路径   & 中转节点序列 \\
+  $R_k$                  & 计算单元 $P_k$ 的可靠度       & $e^{-\lambda_k t_k}$ \\
+  $\lambda_k$            & 计算单元 $P_k$ 的故障率       & $-$ \\
+  $\zeta_k$                   & 单粒子效应导致的故障率 & $-$ \\
+  $\omega_k$                  & 计算单元 $P_k$ 的工作功耗 & W \\
+  $\pi_k$                     & 计算单元 $P_k$ 的空闲功耗 & W \\
+  $\mathit{cn}_k$             & 计算单元编号 & 自然数 \\
+  $p_e$                       & 典型计算单元模型 & 用于评估 \\
+  $\tau_{phi}$                & 第 $i$ 个周期硬实时任务 & $-$ \\
+  $\tau_{uh}$                 & 非周期性硬实时任务集合 & $-$ \\
+  $\tau_{ps}$                 & 周期软实时任务集合 & $-$ \\
+  $\tau_{us}$                 & 非周期性软实时任务（最大努力任务）集合 & $-$ \\
+  $\tau_{usi}^j$              & 最大努力任务个体任务 & \\
+  $NT^j$                      & 最大努力任务子任务数量 & \\
+  $SCH_i^j$                   & 最大努力任务分配矩阵 & 任务 $j$ 的 $i$ 子任务分配到计算单元 \\
+  $\mathit{MAP\_T}$           & 主版本任务表 & \\
+  $\mathit{MAP\_B}$           & 副版本任务表 & \\
+  $W_{ik}^j$                  & $\tau_{uzi}^j$ 在计算单元 $k$ 最坏运行时间 & \\
+  $o_{phi}^C, o_{phi}^D, o_{phi}^F$ & 任务定点、浮点、智能算力需求 & MIPS/MFLOPS/TOPS per PTU \\
+  $\alpha_{D\text{-}C},\ \alpha_{F\text{-}C}$ & 浮点、智能换算系数 & \\
+  $R^j$                       & 任务 $\tau_{us}^j$ 的可靠度 & \\
+  $RM^j$                      & 对 $\tau_{us}^j$ 的可靠性需求 & \\
+  $RH^j$                      & 所有任务分配在 $P_h$ 上的可靠度 & \\
+  $S$                         & DAG 复制任务集合 & \\
+  $K$                         & 缩放因子 & \\
+  $dp[v]$                     & 达到至少价值 $v$ 所需的最小总时间 & \\
+  $\mathit{prev}[v]$          & 达到状态 $v$ 时的前驱价值 & \\
+  $\mathit{selected}[v]$      & 从上一状态转移到当前状态所选的子任务编号 & \\
+  $V_{\mathit{need}}$         & 可靠性增益对数 & \\
+  $G_{\mathit{need}}$         & 总增益倍数 & \\
+  $g_i$                       & 可靠度增益因子 & \\
+  $w_i$                       & 可靠度增益因子对数 & \\
+  $\alpha_k$                  & 单位计算量的故障率 & \\
+  $S_{uz}^j$                  & $\tau_{us}^j$ 任务优先级 & \\
+  $\mathit{Fit}^j$            & 启发式关键路径函数 & \\
+  $NL_{\max}^j$               & 拓扑路径最大数量 & \\
+  $\mathbf{LP}^j$             & DAG 任务分支路径集合 & \\
+  $NL_i^j$                    & $\mathbf{L}_i^j$ 经过的最大子任务数量 & \\
+  $\mathbf{L}_i^j$            & 路径经过的子任务 $\tau_{usi}^j$ 编号 & \\
+  $v^j(i,k)$               & $\tau_{usi}^j$ 分配在 $P_k$ 的路径权重 & \\
+  $c_{phi}$                & 任务通信需求 & Kbps per PTU \\
+  $r_{phi}$                & 任务可靠性需求 & $[0|1]$ \\
+  $T_{phi}$                & 任务周期 & PTU \\
+  $D_{phi}$                & 任务截止时间 & PTU \\
+  $sn_{phi}, dn_{phi}$     & 任务源和目标卫星编号 & $-$ \\
+  $sc_{phi}, dc_{phi}$     & 任务输入输出通信需求 & KP \\
+  $bm_{phi}$               & 容错备份模式 & 4, 3.5, 3, 2.5, 2 等 \\
+  $tn_{phi}$               & 任务编号 & 自然数 \\
+  $\beta_{phi}^j$          & 任务 $\tau_{phi}$ 的第 $j$ 个副版本 & $-$ \\
+  $f$                      & 拜占庭容错可容忍故障数 & $-$ \\
+  $\sigma_i$               & 第 $i$ 个任务的优先级索引 & \\
+  $\mathbf{GE}_i$          & 静态调度基因 & $[GE_{ij}]$ \\
+  $\mathbf{GE}_B$          & 最优解 & \\
+  $\mathbf{GE}_i'$         & 精英基因交叉处理后的子代基因 & \\
+  $\mathbf{DS}$            & 随机选择的精英群体 & \\
+  $\mathit{WCET}_{ik}$     & 任务 $i$ 在计算单元 $k$ 上的最坏执行时间 & PTU \\
+  $P^*$                    & 帕累托前沿 & \\
+  $SL_i$                   & 任务松弛因子 & $D_i - \mathit{WCET}_{ik}$ \\
+  $Q_{ik}$                 & 任务 $i$ 与计算单元 $k$ 的性能匹配因子 & $-$ \\
+  $R_{ik}$                 & 任务 $i$ 在计算单元 $k$ 上的可靠性评估因子 & $-$ \\
+  $B_{ik}$                 & 任务 $i$ 在计算单元 $k$ 上的功耗评估因子 & $-$ \\
+  $\theta_r, \theta_w, \theta_b$ & 可靠性、功耗、时间权重因子 & $[0,1]$，和为 1 \\
+  $f_{ik}$                 & 综合匹配评估因子 & $Q_{ik} \times (\theta_r R_{ik} + \theta_w + \theta_b B_{ik})$ \\
+  $TC$                     & 占用计算单元时间 & PTU \\
+  $RC$                     & 可靠性代价 & $-$ \\
+  $PC$                     & 功耗代价 & \\
+  $MC$                     & 综合代价 & \\
+  $PT$                     & 超周期 & 任务周期的最小公倍数 \\
+  $\mathit{MAP}(i)$        & 任务 $i$ 分配的计算单元编号 & $-$ \\
+  $NT$                     & 待调度任务总数 & $\mathit{Nm + Nb}$ \\
+  $\mathit{Nm}$            & 主版本任务数量 & $-$ \\
+  $\mathit{Nb}$            & 副版本任务数量 & $-$ \\
+  $\mathit{NP}$                     & 计算单元数量 & $-$ \\
+  $\mathit{pred}(\tau_i)$  & 任务 $\tau_i$ 的前驱任务集合 & $-$ \\
+  $\mathit{succ}(\tau_i)$  & 任务 $\tau_i$ 的后继任务集合 & $-$ \\
+  $n_{entry}$              & DAG 入口任务 & $-$ \\
+  $n_{exit}$               & DAG 出口任务 & $-$ \\
+  $RM^j$                   & 任务 $\tau_{us}^j$ 的可靠性需求 & $[0,1]$ \\
+  $RH^j$                   & 任务 $\tau_{us}^j$ 的预估最低可靠度 & $-$ \\
+  $\mathit{Greedy}(i)$     & 子任务 $i$ 的可靠性贡献值 & $-$ \\
+  $\mathit{Fit}^l$         & DAG 任务关键路径代价 & $-$ \\
+  $v^l(i,k)$               & 任务 $i$ 在计算单元 $k$ 上的路径权重 & $-$ \\
+  $LP^l$                   & DAG 任务分支路径集合 & $-$ \\
+  $RS_i$                   & 个体 $i$ 的繁殖强度 & $-$ \\
+  $\mathit{fit}_i$         & 个体 $i$ 的当前适应度值 & \\
+  $\alpha$                 & 适应度分量权重系数 & \\
+  $\mathit{S\_elite}$      & 精英个体集合 & $-$ \\
+  $PL$                     & 精英阈值 & \\
+  $\mathit{S\_balanced}$   & 平衡个体集合 & $-$ \\
+  $\mathit{S\_exploration}$& 探索个体集合 & $-$ \\
+  $\mathit{fit}_i$         & 个体 $i$ 的当前适应度值 & \\
+  $\mathit{f\_avg}$        & 种群平均适应度值 & \\
+  $L$                      & 最大容忍未改进代数 & \\
+  $m_i$                    & 个体 $i$ 连续迭代未获得更优解的代数 & \\
+  $\theta\_high$           & 精英繁殖阈值 & \\
+  $\theta\_low$            & 探索繁殖阈值 & \\
+  $\beta$                  & 基础繁殖数量参数 & \\
+  $N_{\mathit{offspring}}$ & 精英繁殖次数 & $-$ \\
+  $gn$                     & 种群数量 & $-$ \\
+  $ger$                    & 最大迭代次数 & $-$ \\
+  $\tau_{di}$              & 待调度子任务 & \\
+  $D_{ij}$                 & 调度子任务 $\tau_{di}$ 的调度优先权 & \\
+  $\mathrm{D}_i$           & 编码组基因 & \\
+  $\mathbf{DBEST}$         & 排名第一的最优节点 & \\
+  $\mathbf{DBEST^*}$       & DBEST 反向学习的结果 & \\
+  $\mathbf{X}_i$           & 精英基因交叉处理后的子代基因 & \\
+  $pc$                     & 交叉概率 & $[0,1]$ \\
+  $pm$                     & 变异概率 & $[0,1]$ \\
+  $\mathbf{S}$             & 概率矩阵 & \\
+  $AL_{im}$                & 精英群体中任务 $i$ 分配给处理器 $m$ 的次数 & \\
+  $\mathit{S\_elite}$      & 精英群体 & \\
+  $\mathbf{CP}$            & 关键路径集合 & \\
+  $\mathbf{A}$             & 动作集合 & $\{(i,m)\}$ \\
+  $\mathit{score}$         & 评分 & \\
+  $\mathit{score}_{final}$ & 最终评分 & \\
+  $\delta_i^j$             & $\tau_{bei}^j$ 简化显示 & \\
+\end{longtblr}

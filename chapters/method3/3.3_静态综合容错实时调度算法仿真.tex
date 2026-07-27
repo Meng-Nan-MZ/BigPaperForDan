@@ -1,0 +1,284 @@
+\section{静态综合容错实时调度算法仿真}
+
+\subsection{星载主-多副版本优化容错调度对比仿真}
+
+在3.2.3节仿真的基础上，针对主-多副版本优化容错调度，设置20-100个不同数量的随机任务和随机计算单元，对MBOS算法进行对比仿真测试。
+
+仿真环境采用Lenovo Windows7 PC，处理器为Intel Core i5-6500，主频3.20GHz，内存4.00GB。仿真软件为Matlab R2018版本。
+
+测试条件：
+
+计算单元模型采用随机产生的差异化计算单元：
+\begin{equation}
+\begin{aligned}
+    O_i^C &= 64 \times randi([0,5]); \quad \%cpu \ MIPS \\
+    O_i^D &= 128 \times randi([0,5]); \quad \%DSP \ FLOPS \\
+    O_i^F &= 100 \times randi([0,5]); \quad \%AI \ OPS \\
+    R_i &= randi([1, computer\_number]); \\
+    C_i &= \omega_i = \varpi_i = 0 \\
+    p_i &= [O_i^C, O_i^D, O_i^F, C_i, R_i, \omega_i, \varpi_i, i]
+\end{aligned}
+    \label{eq:3-60}
+\end{equation}
+
+其中，$randi([a,b])$为$[a,b]$的随机整数。
+
+任务模型包括随机生成数量的双机、三机、四机冷热备份周期实时、周期软实时和周期硬实时任务，$bm_i$根据双机、三机、四机冷热备份周期实时、周期软实时和周期硬实时任务设置为2、2.5、3、3.5、4；
+
+以三机热周期硬实时任务为例，任务模型为：
+\begin{equation}
+\begin{aligned}
+    o_i^C &= 32 \times randi([0,10]); \quad \%MIPS \\
+    o_i^D &= 64 \times randi([0,10]); \quad \%FLOPS \\
+    o_i^F &= 50 \times randi([0,10]); \quad \%OPS \\
+    c_i &= 10 \times randi([0,10]); \quad \%AI \\
+    T_i &= randi([6,10]); \quad \%period \\
+    D_i &= T_i; \quad \%deadline \\
+    r_i &= 0; \\
+    sn_i &= dn_i = i; \\
+    sc_i &= dc_i = 0; \\
+    m_i &= i; \\
+    bm_i &= 3; \\
+    \tau_i &= [o_i^c, o_i^D, o_i^F, c_i, r_i, T_i, D_i, sn_i, dn_i, sc_i, dc_i, bm_i, tn_i]
+\end{aligned}
+    \label{eq:3-61}
+\end{equation}
+
+针对任务数量为5-100个任务进行仿真(针对每次仿真结果开展5次仿真结果并取其平均值)，对比算法为FTRMFF和DABCBF\cite{Luo2007RTFTDABC}，评估结果分别包括消耗计算单元数量、被动执行+主动截断的任务数量（简称被动运行任务个数）、被动执行+主动截断任务节约的时间（简称被动运行任务节省时间）和副版本任务与主版本/其他副版本任务重叠时间4个方面，用于评估算法对计算单元的资源占用情况。
+
+图\ref{fig:3.19}-图\ref{fig:3.22}对比了MBOS、FTRMFF和DABCBF在不同任务数量下的性能。
+\newpage
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.19.pdf}
+    \caption{主副版本优化调度仿真结果（所需计算单元个数）}
+    \label{fig:3.19}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.20.pdf}
+    \caption{主副版本优化调度仿真结果（被动运行任务个数）}
+    \label{fig:3.20}
+\end{figure}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.21.pdf}
+    \caption{主副版本优化调度仿真结果（被动运行任务节省时间）}
+    \label{fig:3.21}
+\end{figure}
+
+\newpage
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.22.pdf}
+    \caption{主副版本优化调度仿真结果（副版本任务重叠时间）}
+    \label{fig:3.22}
+\end{figure}
+
+%\newpage
+如图\ref{fig:3.19}-图\ref{fig:3.22}所示，由于在FTRMFF基础上采用了针对副版本热优化设计，DABCBF比MBOS和FTRMFF在被动运行任务节省时间方面有较大优势，但是消耗了较多的计算单元个数；MBOS算法由于采用了针对冷备份任务不重叠的考虑，会造成部分任务难以被动运行，在所需计算单元个数和被动运行任务节省时间方面处于FTRMFF和DABCBF的中间位置。
+
+但是由于采用了冷备份不重叠的专项设计，MBOS算法的被动运行任务个数与FTRMFF和DABCBF相比更多，副版本任务重叠时间均少于FTRMFF和DABCBF的30\%。
+
+因此，MBOS在被动运行任务个数、副版本重叠时间等指标上均优于FTRMFF和DABCBF，验证了其在多模冗余备份场景下的资源优化效果。
+
+根据仿真结果，MBOS算法在调度周期性主副版本的实时任务时，占用计算单元个数较少，可被动执行的任务较多且主副版本重叠的被动任务运行时间少。MBOS算法适合星载任务多冗余备份的场景，考虑到主副版本互斥化运行，针对冷备份任务尽可能实现冷备份冗余调度结果，可以有效实现副版本任务被动运行，将被动任务原本占用的计算单元退火提升计算单元寿命或分配给最大努力任务提升资源利用率，该算法的混合调度机制可以较好适应拜占庭、三机热备份、三机冷备份、双机热备份、双机冷备份混合的星载任务调度，可提升系统资源利用率，减少所需的计算单元的负荷。
+
+
+\subsection{帕累托前沿双阶段进化优化容错调度参数仿真}
+
+针对PTEOFS算法不同种群数量和计算迭代此处参数效果进行仿真，仿真环境、随机任务和随机计算单元设置与上节相同。
+其中任务数量选择NT=40。
+
+为检测不同种群大小和迭代次数对算法的影响，选择不同种群大小设置为[4, 8, 16, 32]，不同迭代次数设置为[10, 20, 50, 100]。
+
+针对每次仿真结果计算3次求平均，仿真PTEOFS算法综合代价、执行时间、种群大小-收敛曲线关系、迭代次数-收敛曲线关系、参数组合和帕累托前沿组合效果对比。
+
+仿真结果如图\ref{fig:3.23}所示：
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures_new/method_3/figure3.23.pdf}
+    \caption{帕累托前沿双阶段进化优化容错调度参数仿真结果}
+    \label{fig:3.23}
+\end{figure}
+
+根据仿真结果进行分析可知，种群大小和迭代次数增加，算法的收敛性越好，可以获得更优解，但是同时仿真时间也同比增加，综合考虑仿真时间和收敛性，本文后续选择种群大小和迭代次数均为20，该数据处于收敛性和计算时间、计算复杂性的折中位置，可以在不大幅增加计算复杂性的基础上获得较好的综合代价。
+
+\subsection{星载静态综合容错实时调度对比仿真}
+
+在3.2.3节仿真的基础上，采用不同任务数量，对3.2.3节中的MBOS、WFHFT、PTEOFS、CMRMFT算法针对NT为20-100个任务在随机任务和NP=NT随机计算单元中进行调度仿真测试，并开展算法的消融对比。仿真环境如（1）中所述一致。
+
+仿真模型在（1）的基础上进行了改进，主要包括：
+
+1）本仿真采用第二章建立的异构资源模型和混合任务模型，计算单元模型和任务模型增加了浮点、智能计算能力、星载路由通信延时模型和可靠性代价，采用差异化配置，包括随机配置的常规计算单元和高性能计算单元，仿真条件如下所示：
+\begin{equation}
+\begin{aligned}
+    O_i^C &= 64 \times randi([0,5]); \quad \%cpu \ MIPS \\
+    O_i^D &= 128 \times randi([0,5]); \quad \%DSP \ FLOPS \\
+    O_i^F &= 100 \times randi([0,5]); \quad \%AI \ OPS \\
+    C_i &= 80 \times randi([1,10]); \quad \%commavility \\
+    R_i &= 1 - 0.008 \times \max(O_i^C/32, O_i^D/64, O_i^F/100, C_i/20); \\
+    \omega_i &= 10 \times \max(O_i^C/32, O_i^D/64, O_i^F/100, C_i/20); \\
+    \varpi_i &= 0.5 \times \max(O_i^C/32, O_i^D/64, O_i^F/100, C_i/20); \\
+    p_i &= [O_i^C, O_i^D, O_i^F, C_i, R_i, \omega_i, \varpi_i, i]
+\end{aligned}
+    \label{eq:3-62}
+\end{equation}
+
+2）任务模型补充了可靠性参数、通信随机参数，包括：$sn_i$，$dn_i$卫星编号、$sc_i$，$dc_i$通信需求和任务的可靠性需求$r_i$随机设置如下所示。
+
+考虑任务运行的可靠性需求，星载周期硬实时任务包括多模冗余备份：$bm_{phi}$为任务容错备份容错模式，取值定义4为四机热备份，3.5为三机冷备份，3为三机热备份，2.5为双机冷备份，2为双机热备份；$bm_i$随机生成数量的双机、三机、四机冷热备份周期实时、周期软实时和周期硬实时任务；$bm_i$根据双机、三机、四机冷热备份周期实时、周期软实时和周期硬实时任务设置为2、2.5、3、3.5、4；以周期硬实时任务为例，任务模型为：
+
+\begin{equation}
+\begin{aligned}
+    o_i^C &= 32 \times randi([0,10]); \quad \%MIPS \\
+    o_i^D &= 64 \times randi([0,10]); \quad \%FLOPS \\
+    o_i^F &= 50 \times randi([0,10]); \quad \%OPS \\
+    c_i &= 10 \times randi([0,10]); \quad \%AI \\
+    T_i &= randi([6,10]); \quad \%period \\
+    D_i &= T_i; \quad \%deadline \\
+    r_i &= 0.85 - 0.1 \times randi([1,10]); \\
+    sn_i &= randi([1,NT]); \\
+    dn_i &= randi([1,NT]); \\
+    sc_i &= 10 \times randi([0,10]); \\
+    dc_i &= 10 \times randi([0,10]); \\
+    m_i &= i; \\
+    \tau_i &= [o_i^c, o_i^D, o_i^F, c_i, r_i, T_i, D_i, sn_i, dn_i, sc_i, dc_i, bm_i, tn_i]
+\end{aligned}
+    \label{eq:3-63}
+\end{equation}
+
+$\theta_w$、$\theta_b$、$\theta_r$分别设置为0.2、0.4、0.4。
+
+针对任务数量为5-100个任务进行仿真(针对每次仿真结果开展5次仿真结果并取其平均值)，对比算法为FTRMFF\cite{Bertossi1999FTRMFF}、MBOS、WFHFT、CMRMFT、PTEOFS、DABCBF和NGSA-II\cite{Li2025NSGAIIEV}。由于NGSA-II和NGSA-III相比，所需计算资源较少，更适合现有星载管理计算单元执行，因此本文仅选取NGSA-II进行对比仿真。
+
+由于星载计算算力较小，不能使用较大的种群大小和迭代次数，上述算法中涉及的种群大小和迭代次数均设置为20。
+
+每个任务仿真5次进行平均，针对3.2.3节中占用的计算单元时间（TC）、可靠性代价（RC）、功耗代价（PC）和任务综合评估代价（MC）分别进行仿真。图\ref{fig:3.24}--图\ref{fig:3.27}分别展示了不同算法在TC、RC、PC和MC上的对比结果。为方便显示，将图上标注数据截断为整数。
+\newpage
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.24.pdf}
+    \caption{星载帕累托前沿双阶段进化优化容错调度仿真结果（TC）}
+    \label{fig:3.24}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.25.pdf}
+    \caption{星载帕累托前沿双阶段进化优化容错调度仿真结果（RC）}
+    \label{fig:3.25}
+\end{figure}
+
+\clearpage
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.26.pdf}
+    \caption{星载帕累托前沿双阶段进化优化容错调度仿真结果（PC）}
+    \label{fig:3.26}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.27.pdf}
+    \caption{星载帕累托前沿双阶段进化优化容错调度仿真结果（MC）}
+    \label{fig:3.27}
+\end{figure}
+
+图\ref{fig:3.24}--图\ref{fig:3.27}的对比结果表明，FFRMFT算法、DABCBF算法由于未考虑综合代价和星载多模任务的调度，在针对多模任务调度时未获得较优的调度结果，虽然TC较小，但是PC和RC均较大，综合的MC结果相对处于劣势。NSGA-II算法由于种群大小和迭代次数较小，也未发挥优势寻找到更优解。WFHFT算法仅考虑计算时间，未考虑通信时间的消耗，无法获得综合代价最优的调度结果。CMRMFT算法综合考虑时间代价、功耗代价和可靠度代价，可以获得较好的综合结果，但是其计算量较大。PTEOFS算法可以在较小的计算迭代次数下，获得仅次于CMRMFT的MC评价结果。因此，PTEOFS在调度周期性主副版本的实时任务时，综合评估代价较小，在时间、功耗和可靠度方面获得折中，适合星载任务多冗余备份的场景，可提升系统资源利用率，减少所需的计算单元的负荷，验证了其在多目标全局优化上的优势。
+
+
+\subsection{星载静态实时容错算法在某航天器型号中的应用}
+
+本文提出的CMRMFT调度算法在某飞行器中应用案例如下（下文相关信息已进行脱敏处理）。该飞行器对任务的容错能力和实时性具有超高需求。根据CMRMFT算法对控制系统周期性硬实时任务和软实时任务进行了划分，可容忍25\%计算单元故障。
+
+
+该飞行器计算系统配置了四个分布式计算单元，通过1553B总线实现与外部部件互联，内部通过定制总线实现信息交互，系统架构如图\ref{fig:3.28}所示\cite{Feng2025GNC,Feng2025BFTData}：
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.55\linewidth]{figures//method3/某飞行器分布式计算系统架构示意图.pdf}
+    \caption{某飞行器分布式计算系统架构示意图}
+    \label{fig:3.28}
+\end{figure}
+
+其计算系统采用相同的计算单元，其模型如表\ref{3.13}所示：
+
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\begin{table}[htbp]
+\centering
+\caption{计算系统模型}
+\label{3.13}
+\begin{tabular}{|c|C{2cm}|C{1cm}|C{1cm}|C{1.5cm}|C{1cm}|}
+\hline
+\diagbox{计算单元}{参数} & $O_i^C, O_i^D, O_i^F$ & $C_i$ & $R_i$ & $\omega_i, \varpi_i$ & $cn_i$ \\
+\hline
+$P_1$ & 300, 75, 0 & 1000 & 0.9 & 10, 9 & 1 \\
+\hline
+$P_2$ & 300, 75, 0 & 1000 & 0.9 & 10, 9 & 2 \\
+\hline
+$P_3$ & 300, 75, 0 & 1000 & 0.9 & 10, 9 & 3 \\
+\hline
+$P_4$ & 300, 75, 0 & 1000 & 0.9 & 10, 9 & 4 \\
+\hline
+\end{tabular}
+\end{table}
+
+\newpage
+需要处理的任务包括周期性硬实时任务和周期性软实时任务，如表\ref{3.14}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{某任务集合模型}
+\label{3.14}
+\begin{tabular}{|C{0.8cm}|c|C{2cm}|c|c|C{1.5cm}|c|C{0.7cm}|C{0.6cm}|}
+\hline
+\textbf{任务名称} & \textbf{任务描述} & $o_{phi}^C, o_{phi}^D, o_{phi}^F$ & $c_{phi}$ & $r_{phi}$ & $T_{phi}, D_{phi}$ & \makecell{$sn_{phi}, dn_{phi},$\\$sc_{phi}, dc_{phi}$} & $bm_{phi}$ & $tn_{phi}$ \\
+\hline
+$\tau_{ph1}$ & 总线管理任务1 & 250, 0, 0 & 1500 & 0.9 & 10ms/3ms & 0, 0, 0, 0 & 2.5 & 1 \\
+\hline
+$\tau_{ph2}$ & 敏感器1信息采集 & 125, 0, 0 & 75 & 0.9 & 10ms/3ms & 0, 0, 0, 0 & 2.5 & 2  \\
+\hline
+$\tau_{ph3}$ & 敏感器2信息采集 & 250, 0, 0 & 1500 & 0.9 & 10ms/3ms  & 0, 0, 0, 0 & 2.5 & 3  \\
+\hline
+$\tau_{ph4}$ & 敏感器3信息采集 & 62, 0, 0  & 30   & 0.9 & 10ms/3ms  & 0, 0, 0, 0 & 2.5 & 4  \\
+\hline
+$\tau_{ph5}$ & 敏感器4信息采集 & 250, 0, 0 & 1500 & 0.9 & 10ms/3ms  & 0, 0, 0, 0 & 2.5 & 5  \\
+\hline
+$\tau_{ph6}$ & 敏感器5信息采集 & 62, 0, 0  & 20   & 0.9 & 10ms/3ms  & 0, 0, 0, 0 & 2.5 & 6  \\
+\hline
+$\tau_{ph7}$ & 姿态轨道控制任务 & 400, 100, 0 & 0  & 0.9 & 10ms/7ms  & 0, 0, 0, 0 & 4   & 7  \\
+\hline
+$\tau_{ph8}$ & 输出任务         & 125, 0, 0 & 500  & 0.9 & 10ms/8ms  & 0, 0, 0, 0 & 4   & 8  \\
+\hline
+$\tau_{ph9}$ & 总线管理任务2    & 125, 0, 0 & 900  & 0.9 & 10ms/9ms  & 0, 0, 0, 0 & 4   & 9  \\
+\hline
+$\tau_{ps1}$ & 系统管理任务     & 125, 0, 0 & 0    & 0.9 & 10ms/10ms & 0, 0, 0, 0 & 4   & 10 \\
+\hline
+\end{tabular}
+\end{table}
+
+采用CMRMFT针对该任务进行调度，得到任务分配结果。图\ref{fig:3.29}展示了CMRMFT算法在某飞行器型号中生成的调度甘特图，横坐标为运行时间，纵坐标为计算单元编号。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.29.pdf}
+    \caption{某平台任务调度结果第一个超周期调度甘特图}
+    \label{fig:3.29}
+\end{figure}
+
+图\ref{fig:3.30}为注入单点故障后的调度结果，在1个计算单元故障后，系统启动被动副版本任务，通过拜占庭容错和被动版本任务容错策略结果如图\ref{fig:3.30}所示，系统实时任务运行均按时完成，没有受故障计算单元影响。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_3/figure3.30.pdf}
+    \caption{某平台任务调度结果第一个超周期调度甘特图（注入故障后）}
+    \label{fig:3.30}
+\end{figure}
+
+

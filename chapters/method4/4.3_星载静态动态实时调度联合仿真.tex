@@ -1,0 +1,388 @@
+\section{星载静态动态实时调度联合仿真}
+
+\subsection{启发式关键路径消融仿真}
+
+测试条件1：根据某典型星载DAG任务$DAG^1$开展仿真测试，任务设置如下：
+
+$\tau_{usi}^1 = [\tau_{usi}^1]$；
+
+$o_{bei}^{C,1} + \alpha_{D-C} \times o_{bei}^{D,1} + \alpha_{F-C} \times o_{bei}^{F,1} = 32 \times randi([0,10])$；
+
+$c_{bei}^1 = 10 \times randi([0,10])$，$\mathbf{MAPD}^1 = [1,i,10]$，$i \in Z[1,NT^1]$；
+
+$r_{usi} = 0.2$，$D_{usi} = \infty$，$S_{usi} = 1$；
+
+设置计算单元$\mathbf{PU} = \mathbf{[P_i]}$；
+
+$NP = NT^1 = 20$；
+
+$O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F = 64 \times randi([1,5])$；
+
+$C_i = 10 \times randi([0,10])$；
+
+$R_i = 1 - 0.008 \times \max(m_i/32, c_i/20)$；
+
+$\omega_i = 10 \times \max((O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F)/32, c_i/20)$；
+
+$\varpi_i = 0.5 \times \max((O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F)/32, c_i/20)$；
+
+$\theta_r = \theta_b = 0.2$。
+
+在该仿真环境下采用IGA算法分别仿真本文提出的启发式关键路径评价和贪婪策略评价算法100次，每次采用5次平均，种群大小和迭代次数均为20，比较两者最大完成时间和消耗功耗的综合评价函数，比较贪婪策略评价算法与本文算法的综合评价结果比值。根据仿真结果，贪婪策略评价算法的综合评价结果MC平均是本文MCCPUWA调度算法的1.08倍。
+
+测试条件2：某典型星载DAG任务$DAG^2$开展仿真，任务设置：
+
+$MA{P_2} = [1,2,5,10;1,2,6,10;1,3,7,10;1,4,9,10]$，其余设计同上。
+
+在该仿真环境下分别仿真本文提出的启发式关键路径评价和贪婪策略评价算法80次，每次采用5次平均，种群大小和迭代次数均为20，比较两者最大完成时间和消耗功耗的综合评价函数，比较贪婪策略评价算法与本文算法的综合评价结果比值，在该仿真环境下进行仿真。根据仿真结果，贪婪策略评价算法的综合评价结果MC平均是本文MCCPUWA调度算法的1.307倍。
+
+本文的算法更适合在星群计算环境的任务调度，调度结果具有较好的全局综合代价更小的优势。
+
+\subsection{精英种群变化对收敛性的影响仿真}
+
+首先仿真精英种群比例和劣势群体比例对算法收敛性的影响。
+
+测试条件1：在图\ref{fig:4.4}所示DAG任务框图条件和4.2.4节所述仿真条件下，分别仿真IGA算法和WNEA算法在不同精英比例和劣势群体比例条件下的收敛情况如图\ref{fig:4.10}--\ref{fig:4.13}所示。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.10.pdf}
+    \caption{IGA不同精英比例进化算法收敛结果（精英种群比例0.1-0.4）}
+    \label{fig:4.10}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.11.pdf}
+    \caption{IGA不同精英比例进化算法收敛结果（劣势种群比例0.1-0.4）}
+    \label{fig:4.11}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.12.pdf}
+    \caption{ WNEA不同精英比例进化算法收敛结果（精英种群比例0.1-0.4）}
+    \label{fig:4.12}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.13.pdf}
+    \caption{WNEA不同劣势比例进化算法收敛结果（劣势种群比例0.1-0.4）}
+    \label{fig:4.13}
+\end{figure}
+
+根据仿真结果可知，精英群体比例变大，算法收敛速度变快但是易进入早熟，由于算法倾向于与精英群体学习获得优秀解，如果精英群体变大，会导致算法易陷入局部最优解从而早熟，因此精英比例选择0.1比较合适。劣势群体比例变大会影响收敛速度，由于劣势群体主要用于寻找随机解防止算法进入局部最优解，所以劣势群体的比例不能太大，控制在0.1比较良好。
+
+\subsection{多进化算法收敛性对比仿真}
+
+为仿真对比不同智能算法的收敛性，设计针对DAG任务模型为NT=20-100个子任务组成的DAG任务进行仿真。
+
+其中，任务需求为多种模式的随机设计。
+
+子任务计算需求模型的计算需求：
+\begin{equation}
+    compute\_demand = o_{i,C}^j + \alpha_{D-C} \times o_{i,D}^j + \alpha_{F-C} \times o_{i,F}^j
+    \label{eq:4-47}
+\end{equation}
+
+按照$generate\_varied\_compute\_demand$函数随机产生，函数伪代码如下所示：
+
+\begin{tcolorbox}[colback=white, colframe=black, boxrule=0.8pt, sharp corners]
+\begin{tabbing}
+\hspace{2em}\=\hspace{2em}\=\hspace{2em}\=\hspace{2em}\=\kill
+\textit{function compute\_demand = generate\_varied\_compute\_demand()} \\
+\> \textit{distribution\_type = randi([1, 4]);} \\
+\> \textit{switch distribution\_type} \\
+\> \textit{case 1 \% 均匀分布} \\
+\>\> \textit{compute\_demand = 2 + rand() * 8; \quad \% 2-10之间} \\
+\> \textit{case 2 \% 指数分布，高计算需求} \\
+\>\> \textit{compute\_demand = 2 + exprnd(2);} \\
+\>\> \textit{compute\_demand = min(compute\_demand, 15);} \\
+\> \textit{case 3 \% 正态分布} \\
+\>\> \textit{compute\_demand = 6 + randn() * 2;} \\
+\>\> \textit{compute\_demand = max(2, min(compute\_demand, 12));} \\
+\> \textit{case 4 \% 双峰分布，混合计算} \\
+\>\> \textit{if rand() < 0.3} \\
+\>\>\> \textit{compute\_demand = 8 + rand() * 7; \% 8-15之间} \\
+\>\> \textit{else} \\
+\>\>\> \textit{compute\_demand = 2 + rand() * 4; \% 2-6之间} \\
+\>\> \textit{end} \\
+\> \textit{end} \\
+\textit{end}
+\end{tabbing}
+\end{tcolorbox}
+
+为检查进化算法在最多子任务情况下的收敛情况，DAG任务拓扑采用典型伞状结构拓扑，即如图\ref{fig:4.14}所示：
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.45\linewidth]{figures//method4/伞状模型DAG拓扑图.pdf}
+    \caption{伞状模型DAG拓扑图}
+    \label{fig:4.14}
+\end{figure}
+
+
+设置计算单元$\mathbf{PU} = [\mathbf{P}_i]$，$NP = 16$。计算单元模型的参数为随机设计，设置如下
+所示：
+
+$O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F$设置为$0.5 + rand() \times 2.5$；
+
+$D^{\mathit{MAP}(s-1),s}$随机设置为$4 + rand() \times 11$；
+
+$\omega_k$随机设置为$0.5 + rand() \times 1.5$；
+
+$\varpi_k$随机设置为$0.05 + rand() \times 0.15$；
+
+$R_k$随机设置为$rand()$。
+
+调度算法中的参数设置为：$\theta_t = \theta_p = 0.4$，$gn = 16$，$pc = 0.8$，$pm = 0.3$。在图\ref{fig:4.3}所示DAG任务框图条件下，按照下表所示任务参数，分别仿真算法的收敛情况如下所示。
+
+按照$NT_{\max}$分别为20、40、60、80、100，进行IGA和WNEA进化调度算法的仿真，选取经典的GA\cite{Samal2014HybridGA}、ABC\cite{Li2019ImprovedABC}、AOA\cite{Hashim2020AOA}、PSO\cite{Tang2020PSOEmergency}算法作为对比。横坐标为迭代次数，纵坐标为调度后DAG任务的适应度值。为减少计算时间并同时显示进化趋势，设置种群数量和迭代次数为子任务数量。
+
+图\ref{fig:4.15}-图\ref{fig:4.19}对比了六种算法在20-100子任务规模下的收敛性能。
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.15.pdf}
+    \caption{不同任务数量进化算法收敛效果对比图（子任务数量=20）}
+    \label{fig:4.15}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.16.pdf}
+    \caption{不同任务数量进化算法收敛效果对比图（子任务数量=40）}
+    \label{fig:4.16}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.17.pdf}
+    \caption{不同任务数量进化算法收敛效果对比图（子任务数量=60）}
+    \label{fig:4.17}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.18.pdf}
+    \caption{不同任务数量进化算法收敛效果对比图（子任务数量=80）}
+    \label{fig:4.18}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.19.pdf}
+    \caption{不同任务数量进化算法收敛效果对比图（子任务数量=100）}
+    \label{fig:4.19}
+\end{figure}
+
+图\ref{fig:4.15}-图\ref{fig:4.19}及表\ref{4.3}显示，IGA算法优化后的算法比常规的进化算法具有较好的收敛性，尤其在种群数量多的情况下优势明显，在种群数量少的时候收敛趋势也处于中等状态，验证了精英引导策略对收敛性的提升效果；WNEA虽然由于采用轻量化算法设计牺牲了算法收敛性，但在不同种群数量对比中处于中间状态，比较适合星载任务调度时资源受限的场景，可以节省计算资源，为星载最大努力任务提供高效可靠的资源管理，提升卫星及星座处理能力。
+
+\subsection{智能调度算法综合评估结果对比仿真}
+
+在上一节的仿真环境下分别仿真测试HEFT算法\cite{Arabnejad2014ListSchedOptimistic}、PEFT算法\cite{Arabnejad2014ListSchedOptimistic}、MCTS算法\cite{Liu2019MCTSDAG}、IGA算法、GA算法\cite{Tang2020PSOEmergency}、WNEA算法、ABC算法\cite{Li2019ImprovedABC}、AOA算法\cite{Hashim2020AOA}、PSO算法\cite{Tang2020PSOEmergency}和蒙特卡洛关键路径引导IGA算法（为图片完整显示，简称GAGM算法）和MCCPUWA算法的综合评估结果，并开展对比。
+
+计算单元模型与3.3节（3）中公式\ref{eq:3-62}的计算单元相同，为随机生成的异构计算单元。
+
+子任务计算需求模型根据某典型星载DAG任务$DAG^4$设计，参数为随机设置如下：
+
+$\tau_{us}^4 = [\tau_{usi}^4]$；
+
+$o_{bei}^{C,4} + \alpha_{D-C} \times o_{bei}^{D,4} + \alpha_{F-C} \times o_{bei}^{F,4} = 500 + rand() \times 4500$；
+
+$c_{bei}^4 = 10 \times randi([0,10])$；
+
+$r_{usi} = 0.2$，$D_{usi} = \infty$，$S_{usi} = 1$。
+
+DAG任务拓扑为随机设置，子任务之间采用随机生成的连接，直至所有子任务具备可以联通到最终输出任务的通道。
+
+$\theta_w$、$\theta_b$、$\theta_r$设置为$[0.6, 0.2, 0]$；
+
+DAG子任务数量$NT$分别为：20、40、60、80、100；
+
+处理器数量为：$NP = \max(10, floor(NT/2))$；
+
+种群数量和迭代次数分别为待调度子任务数量；
+
+MCTS循环次数为$min\left( {ceil\left( {NT*{\rm{ }}5} \right),{\rm{ }}50} \right)$；
+
+仿真结果分别包括综合评价的目标值（MC）、DAG任务最大完成时间（TC）、任务调度的可靠性代价（RC）、任务消耗的功耗代价（PC）和算法的执行时间，针对每种任务数量仿真10次求平均。
+
+图\ref{fig:4.20}--图\ref{fig:4.24}分别展示了不同算法在综合目标值MC、运行时间、功耗代价PC、可靠性代价RC和最大完成时间TC上的对比结果。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures//method4/不同进化算法综合评估对比示意图（子任务数量20个）.png}
+    \caption{不同进化算法综合评估对比示意图（子任务数量20个）}
+    \label{fig:4.20}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.21.pdf}
+    \caption{不同进化算法综合评估对比示意图（子任务数量40个）}
+    \label{fig:4.21}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.22.pdf}
+    \caption{不同进化算法综合评估对比示意图（子任务数量60个）}
+    \label{fig:4.22}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.23.pdf}
+    \caption{不同进化算法综合评估对比示意图（子任务数量80个）}
+    \label{fig:4.23}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.24.pdf}
+    \caption{不同进化算法综合评估对比示意图（子任务数量100个）}
+    \label{fig:4.24}
+\end{figure}
+
+经过对上述算法进行对比仿真可知，HEFT、PEFT计算时间较短，但其在功耗代价和可靠性代价方面消耗略大，导致综合代价目标值较大；MCTS在子任务数量增加时消耗的各项代价大幅增加；ABC、AOA、PSO、WNEA、IGA、GA各项代价相比类似，在子任务数量增加时，IGA具有一定优势但消耗时间也相对较多，WNEA与上述算法相比可以获得一个相对较优的综合结果且计算时间较短。MCCPUWA在综合目标值优于GA且与WNEA相差不大的同时，计算时间缩短约30\%，验证了蒙特卡洛关键路径引导策略在提升搜索效率方面的显著作用，在子任务较多时能获取最优的综合结果，在各项算法中具有较好的执行时间优势和收敛优势，更适合星载DAG动态调度对计算资源受限和调度时间受限的复杂环境。
+
+\subsection{静动态调度联合容错仿真}
+
+在算法专项仿真的基础上，开展实时任务的静态调度仿真和DAG任务动态调度的联合仿真。仿真条件如下所示：
+
+计算单元模型为：
+\begin{equation}
+\begin{aligned}
+    O_i^C &= 64 \times i; \quad \%cpu \ MIPS \\
+    O_i^D &= 128 \times i; \quad \%DSP \ FLOPS \\
+    O_i^F &= 10 \times i; \quad \%AI \ OPS \\
+    C_i &= 80 \times i; \quad \%commavility \\
+    R_i &= 1 - 0.008 \times \max(O_i^C/32, O_i^D/64, O_i^F/100, C_i/20); \\
+    \omega_i &= 10 \times \max(O_i^C/32, O_i^D/64, O_i^F/100, C_i/20); \\
+    \varpi_i &= 0.5 \times \max(O_i^C/32, O_i^D/64, O_i^F/100, C_i/20); \\
+    p_i &= [O_i^C, O_i^D, O_i^F, C_i, R_i, \omega_i, \varpi_i, i]
+\end{aligned}
+    \label{eq:4-48}
+\end{equation}
+
+任务模型包括随机生成数量的双机、三机、四机冷热备份周期实时、周期软实时和周期硬实时任务，以周期硬实时任务为例，任务模型为图\ref{fig:4.12}所述的伞形拓扑：
+
+$bm_i$根据双机、三机、四机冷热备份周期实时、周期软实时和周期硬实时任务设置为：
+\begin{equation}
+\begin{aligned}
+    \relax[\tau_i] &= [\tau_{ph1}, \tau_{ps1}, \tau_{ps2}, \tau_{ps3}, \tau_{ps4}, \tau_{ps5}] \\
+    &= [\ 64\ 64\ 128\ 20\ 1\ 5\ 2\ 1\ 1\ 0\ 0\ 4\ 1\ 1; \\
+    &\quad\ 128\ 128\ 64\ 40\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 2\ 1; \\
+    &\quad\ 256\ 128\ 64\ 100\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 3\ 1; \\
+    &\quad\ 256\ 256\ 128\ 80\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 4\ 1; \\
+    &\quad\ 512\ 256\ 64\ 100\ 1\ 20\ 20\ 1\ 1\ 0\ 0\ 2.5\ 5\ 1; \\
+    &\quad\ 2048\ 1024\ 64\ 120\ 0.9\ 40\ 40\ 1\ 1\ 0\ 0\ 2.5\ 6\ 1];
+\end{aligned}
+    \label{eq:4-49}
+\end{equation}
+
+$\theta_w$、$\theta_b$、$\theta_r$分别设置为0.4、0.4、0.2。
+
+在此基础上补充DAG最大努力任务3个。DAG任务模型为10个子任务组成的DAG任务，子任务计算需求模型的计算需求为：
+
+\begin{equation}
+\begin{aligned}
+compute_demand=o_{_{i,C}}^j+\alpha_{_{D-C}}\times o_{_{i,D}}^j+\alpha_{_{F-C}}\times o_{_{i,F}}^j\\ o_{_{i,F}}^j=500+rand()\times500
+\end{aligned}
+    \label{eq:4-50}
+\end{equation}
+
+其任务到达时间分别为1ms、11ms和14ms，优先级从高到低依次分配。
+
+种群大小和迭代次数均设置为20次。
+
+经过3.2.3节所述的星载帕累托前沿双阶段进化优化容错调度和4.2.4节所述的蒙特卡洛关键路径引导木联网进化调度后，检查其在一次仿真结束后第一个超周期内的调度和运行情况。
+
+图\ref{fig:4.25}显示了第一个超周期的调度甘特图，其中横坐标为运行时间星载时间当量ptu，纵坐标为计算单元编号。为方便完整显示，图中$\delta_i^j$代表$\tau_{bei}^j$。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\linewidth]{figures_new/method_4/figure4.25.pdf}
+    \caption{静态动态联合调度算法第一个超周期调度甘特图}
+    \label{fig:4.25}
+\end{figure}
+
+根据图\ref{fig:4.25}可知，在静态调度基础上，动态DAG任务被插入到静态任务执行后的空闲时间片中，联合调度算法利用空闲资源安排DAG软实时任务调度，可最大程度提升星载分布式计算系统的利用率。
+
+图\ref{fig:4.26}为注入故障后的调度结果。在第二个单元5ms时间处注入故障，计算单元$P_2$无法完成任务运行和返回健康状态，根据图\ref{fig:4.24}仿真结果可知，DAG任务被重新分配至其他节点，且未影响星载平台任务的执行。计算单元$P_2$上运行的实时任务的副版本无法运行，调度自动启动冗余的主版本任务和其他副版本任务，周期性实时任务和非周期性硬实时任务不受影响，可见故障单元上的任务被自动迁移至其他单元，验证了静动结合调度框架的容错能力。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures_new/method_4/figure4.26.pdf}
+    \caption{静态动态联合故障注入后调度算法第一个超周期调度甘特图}
+    \label{fig:4.26}
+\end{figure}
+
+由于计算资源冗余策略引入，系统调度的任务利用率略有降低，但是计算单元$P_2$在5ms后注入永久故障后，调度算法将DAG任务迁移至其余计算单元运行。其他星载平台任务通过副版本任务继续工作，不受影响。在满足系统故障率的要求下尽可能降低了系统资源消耗，满足星载平台资源受限的需求。
+
+搭建星载分布式计算演示验证子系统对上述算法的硬件平台实现进行验证。
+
+星载分布式计算演示验证子系统由星载混合异构计算分布式单元样机、时间触发网络终端和交换机等组成，可用于验证星上分布式实时容错计算体系架构。
+
+星载分布式计算演示验证子系统内部结构图如图\ref{fig:4.27}所示，模拟了两个卫星星载混合异构计算原理样机，每个星载混合异构计算原理样机内包括1个管理计算单元和12个计算单元，计算单元之间通过交换机互联。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures//method4/星上超算演示验证子系统拓扑图.pdf}
+    \caption{星上超算演示验证子系统拓扑图}
+    \label{fig:4.27}
+\end{figure}
+
+星载分布式计算演示验证子系统监控终端与星载混合异构计算原理样机间使用交换机做数据通信，通过实时以太网连接实现点对点通信的方式，同时支持各终端间的时间同步。
+
+按照演示验证系统接口约定接入星载分布式计算演示验证子系统，可实现任务生成、调度以及结果回收，针对联合仿真任务进行测试，图\ref{fig:4.28}为星载分布式计算演示验证子系统的任务调度结果截图。
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.55\linewidth]{figures//method4/星载分布式计算演示验证子系统任务调度结果.png}
+    \caption{星载分布式计算演示验证子系统任务调度结果}
+    \label{fig:4.28}
+\end{figure}
+
+为支持串口打印显示，打印信息中T代表主版本任务，B代表副版本任务，D代表DAG任务。对于静态任务，a.b代表第a个任务的第b个版本；对于DAG任务，a.b代表第a个任务的第b个子任务。“-”之后代表被分配的计算单元编号。“:”之后代表被分配的计算单元一个超周期内运行时间。
+
+其中，管理计算单元采用宇航抗辐照SoC2018处理器，其运行主频为400MHz，内存为32Gb。针对上述任务调度，静态任务调度（17个差异化任务待调度）平均消耗时间为66ms；动态任务调度（每个包括10个子任务，最大同时待调度8个子任务序列）平均每组子任务调度的消耗时间不大于4ms，可满足星载任务调度的实时性要求。但是随着待调度任务数量增加，调度时间也成倍增加，例如针对20个动态任务调度子任务调度时间增加至约40ms，仅能调度子任务运行时间长于40ms的较大型任务。因此实际应用时，需要对管理计算单元的调度任务数量和任务规模进行统一设计。
+
+% \begin{table}[htbp]
+% \centering
+% \caption{不同DAG子任务数量算法运行时间对比表}
+% \label{4.8}
+% \begin{tabular}{|C{2cm}|C{7cm}|}
+% \hline
+% \textbf{子任务数量} & \textbf{运行时间（ms）} \\
+% \hline
+% 10 & 3.48    \\
+% \hline
+% 20 & 34.84   \\
+% \hline
+% 40 & 350.32  \\
+% \hline
+% 60 & 1679.44 \\
+% \hline
+% 80 & 5220.08 \\
+% \hline
+% \end{tabular}
+% \end{table}
+
+
+% 从表\ref{4.8}可知，针对包括10个子任务的DAG任务，调度的消耗时间不大于4ms，小于1个星载时间当量ptu，可满足星载任务调度的实时性要求。但是随着待调度任务数量增加，调度时间也成倍增加，例如针对20个动态任务调度子任务调度时间增加至约40ms，仅能调度子任务运行时间长于40ms的较大型任务。因此实际应用时，需要对管理计算单元的调度任务数量和任务规模进行统一设计，DAG任务规模越大，调度时间越长，更适合针对子任务运行时间长于调度时间的大型DAG任务调度。
+
+针对子系统能够支持的计算单元最大故障容错能力进行测试，流程如下：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 管理计算单元与各计算单元进行通信，监控各节点运行状态；
+    \item 执行测试用例模拟故障注入，发送故障指令，指定专用计算单元指令异常或存储异常无法运行；
+    \item 管理计算单元监控到故障将任务重新分配；
+    \item 其余单元继续完成管理计算单元分配的计算任务，将计算结果返回演示验证子系统显示。
+\end{enumerate}
+
+在拓扑结构中任意选择计算单元发送故障指令，在容错调度算法下，系统可支持在1个故障单元注入时继续执行并完成计算任务。
+

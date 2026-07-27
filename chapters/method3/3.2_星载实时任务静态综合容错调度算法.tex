@@ -1,0 +1,2115 @@
+\section{星载实时任务静态综合容错调度算法}
+
+\subsection{星载实时任务更新和优先级排序}
+
+在星载任务静态调度初期，星载管理计算单元收集并更新待调度的星载实时任务，包括周期硬实时任务、周期软实时任务和非周期性硬实时任务，实现任务更新和优先级排序。
+
+\subsubsection{星载待调度实时任务更新}
+
+依据第二章的任务建模对星载待调度任务进行更新，主要包括：
+
+
+1)\, 周期硬实时任务：$\tau_{phi}$
+
+周期硬实时任务通常需要高安全等级，需要设置热备份的容错副版本，在单份任务无法完成时由另一份实时替代，针对以下几种任务分别设置副版本如下：
+
+\begin{enumerate}[label=\alph*.,nosep]
+\item 拜占庭关键任务（$f$重故障容忍）：
+\begin{equation}
+    \tau_{phi} = [o_{phi}^C, o_{phi}^D, o_{phi}^F, 3c_{phi}, r_{phi}, T_{phi}, D_{phi}, sn_{phi}, dn_{phi}, sc_{phi}, dc_{phi}, bm_{phi}, tn_{phi}]
+    \label{eq:3-1}
+\end{equation}
+
+本文针对关键安全的拜占庭任务，设置可容忍$f=1$重故障，即在调度任务序列中设置3重热备份副版本为：$\beta_{phi} = [\beta_{phi}^j]$，$\beta_{phi}^j = \tau_{phi}$，$j \in [1,3]$。
+
+\item 双机热备份任务：
+\begin{equation}
+    \tau_{phi} = [o_{phi}^C, o_{phi}^D, o_{phi}^F, c_{phi}, r_{phi}, T_{phi}, D_{phi}, sn_{phi}, dn_{phi}, sc_{phi}, dc_{phi}, bm_{phi}, tn_{phi}]
+    \label{eq:3-2}
+\end{equation}
+
+针对双机热备份任务，在调度任务序列中设置1重热备份副版本如下：
+\begin{equation}
+    \beta_{phi}^1 = \tau_{phi}
+    \label{eq:3-3}
+\end{equation}
+
+\item 三机热备份任务：
+\begin{equation}
+    \tau_{phi} = [o_{phi}^C, o_{phi}^D, o_{phi}^F, 2c_{phi}, r_{phi}, T_{phi}, D_{phi}, sn_{phi}, dn_{phi}, sc_{phi}, dc_{phi}, bm_{phi}, tn_{phi}]
+    \label{eq:3-4}
+\end{equation}
+
+针对三机热备份任务，在调度任务序列中设置2重热备份副版本如下：
+\begin{equation}
+    \beta_{phi} = [\beta_{phi}^j], \, \beta_{phi}^j = \tau_{phi}, \, j \in [1,2]
+    \label{eq:3-5}
+\end{equation}
+
+\end{enumerate}
+
+2)\, 非周期性硬实时任务$\tau_{uhi}$
+
+由于静态调度算法适用于周期性任务调度，因此将非周期性硬实时任务在本章中也按照周期任务开展调度，按照最短可能间隔时间$T_{uhi}$作为周期，按照周期性任务开展调度，可设置为：
+\begin{equation}
+    \tau_{uhi} = [o_{uhi}^C, o_{uhi}^D, o_{uhi}^F, c_{uhi}, r_{uhi}, T_{uhi}, D_{uhi}, sn_{uhi}, dn_{uhi}, sc_{uhi}, dc_{uhi}, bm_{uhi}, tn_{uhi}]
+    \label{eq:3-6}
+\end{equation}
+
+针对双机冷备份设置副版本任务为：$\beta_{uhi}^1 = \tau_{uhi}$
+
+3) \, 周期软实时任务$\tau_{psi}$
+\begin{equation}
+    \tau_{psi} = [o_{psi}^C, o_{psi}^D, o_{psi}^F, c_{psi}, r_{psi}, T_{psi}, D_{psi}, sn_{psi}, dn_{psi}, sc_{psi}, dc_{psi}, bm_{psi}, tn_{psi}]
+    \label{eq:3-7}
+\end{equation}
+
+针对双机冷备份和三机冷备份任务，分别设置副版本任务为：$\beta_{psi}^1 = \tau_{psi}$和
+$\beta_{psi} = [\beta_{psi}^j]$，$\beta_{psi}^j = \tau_{psi}$，$j \in [1,2]$。
+
+任务模型内部参数的详细定义参见第二章任务建模内容。
+
+
+\subsubsection{星载待调度实时任务优先级排序}
+
+在建立星载待调度实时任务队列后，需要为任务分配合理的执行优先级，以指导后续的资源映射与调度决策。由于星载任务兼具时间确定性要求和关键性差异，单一维度的优先级排序难以兼顾实时性与可靠性需求。为此，本文设计了一种两阶段优先级排序方法，将周期优先级与关键等级优先级有机结合，确保高实时、高可靠任务优先获得计算资源。
+
+\textbf{阶段一：基于RMS算法的周期优先级排序}
+
+速率单调调度（RMS）算法是固定优先级调度中的经典方法，其核心思想是：任务的优先级与其周期成反比，周期越短的任务优先级越高。该排序方式能够简化调度计算，并为强实时任务提供确定性的基础排序。
+
+设待调度任务集合为 $\mathit{TD} = \tau_{1}, \tau_{2},\cdots, \tau_{NT}$，每个任务 $\tau_{i}$ 的周期为 $T_{i}$。
+
+阶段一的排序规则如下：
+
+\begin{itemize}[nosep]
+    \item 按照周期 $T_{i}$ 从小到大对任务进行升序排列，周期越小优先级越高。
+    \item 若两个任务周期相同，则暂不区分，进入阶段二进一步排序。
+\end{itemize}
+
+该阶段为整个排序过程提供了第一层区分，保证了实时性要求高的短周期任务获得较高的初始优先级。
+
+\textbf{阶段二：基于关键等级的任务优先级细分}
+
+星载任务不仅具有不同的周期，还承载着差异化的关键等级。例如，姿轨控、遥控等安全攸关任务对可靠性的要求远高于遥测等软实时任务。因此，在周期优先级排序的基础上，需要针对相同周期的任务，依据其关键等级进行二次排序。
+
+关键等级的划分依据主要包括：容错模式（拜占庭、热备份、冷备份）、任务类型（硬实时、软实时）以及可靠性需求。本文按照容错模式的冗余度和实时性要求，将任务关键等级划分为四个层次（数值越小优先级越高）：
+
+\begin{itemize}[nosep]
+    \item \textbf{等级1（优先级最高）：}拜占庭容错任务（如高速再入姿轨控），通常采用四机热备份，需容忍任意单点故障。
+    \item \textbf{等级2：}三机热备份容错任务（如交会对接控制），可容忍单点故障且要求快速切换。
+    \item \textbf{等级3：}双机热备份容错任务（如遥控指令分发等），容忍单点故障但允许极短中断。
+    \item \textbf{等级4（优先级最低）：}冷备份容错任务（如常规姿轨控、热控、数管），容忍故障后延迟启动。
+\end{itemize}
+
+阶段二的排序规则如下：
+
+\begin{itemize}[nosep]
+    \item 在阶段一排序结果中，对于周期相同的任务组，按照上述关键等级从高到低（数值小→大）进行组内排序。
+    \item 若关键等级也相同，则按照任务到达时间或随机顺序排列（不影响整体调度性能）。
+\end{itemize}
+
+通过两阶段排序，最终获得任务的全局优先级序列 $\sigma_1 > \sigma_2 > \cdots > \sigma_{NT} $，其中 \( \sigma_i \) 表示第 \( i \) 个任务的优先级索引（数值越小优先级越高）。
+
+以第3.2.3节中的6个实时任务为例，其任务类型、周期及关键等级如表\ref{3.1}所示。经过两阶段优先级排序后，得到的最终优先级顺序如表\ref{3.2}所示。
+
+
+\begin{table}[htbp]
+\centering
+\caption{原始任务参数示例}
+\label{3.1}
+\begin{tabular}{|>{\centering\arraybackslash}p{1.5cm}|>{\centering\arraybackslash}p{4cm}|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{3cm}|>{\centering\arraybackslash}p{1.5cm}|}
+\hline
+\textbf{任务编号} & \textbf{任务类型} & \textbf{周期 (ptu) }& \textbf{容错模式} & \textbf{关键等级} \\
+\hline
+$\tau_{1}$ & 拜占庭硬实时 & 5 & 四机热备份 & 1 \\
+\hline
+$\tau_{2}$ & 三机冷备份软实时 & 10 & 三机热备份 & 4 \\
+\hline
+$\tau_{3}$ & 三机冷备份软实时 & 10 & 三机冷备份 & 2 \\
+\hline
+$\tau_{4}$ & 双机冷备份软实时 & 20 & 双机冷备份 & 4 \\
+\hline
+$\tau_{5}$ & 双机冷备份软实时 & 20 & 双机热备份 & 3 \\
+\hline
+$\tau_{6}$ & 三机热备份硬实时 & 40 & 三机热备份 & 2 \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{两阶段优先级排序结果}
+\label{3.2}
+\begin{tabular}{|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{1.5cm}|>{\centering\arraybackslash}p{2cm}|>{\centering\arraybackslash}p{1.5cm}|>{\centering\arraybackslash}p{5cm}|}
+\hline
+\textbf{优先级顺序} & \textbf{任务编号} & \textbf{周期 (ptu) }& \textbf{关键等级 }& \textbf{说明} \\
+\hline
+1 & $\tau_{1}$ & 5 & 1 & 周期最小，且等级最高 \\
+\hline
+2 & $\tau_{2}$ & 10 & 2 & 周期次小，关键任务优先 \\
+\hline
+3 & $\tau_{3}$ & 10 & 4 & \\
+\hline
+4 & $\tau_{4}$ & 20 & 3 & 周期再次，关键任务优先 \\
+\hline
+5 & $\tau_{5}$ & 20 & 4 & \\
+\hline
+6 & $\tau_{6}$ & 40 & 2 & 周期最大，但等级高于冷备份 \\
+\hline
+\end{tabular}
+\end{table}
+
+该排序结果将作为后续任务-资源映射匹配的基础，确保关键任务在调度中优先获得资源保障。
+
+\subsection{星载计算资源更新}
+
+将当前可用的分布式计算资源抽象为$NP \ge 1$个有效的计算单元：
+\begin{equation}
+    PU = [P_i], i \in [1, NP]
+    \label{eq:3-8}
+\end{equation}
+
+每个计算单元包含CPU、DSP、AI中的一类或多类处理单元，根据第二章模型设计，可将计算单元表述为：
+\begin{equation}
+    p_i = [O_i^C, O_i^D, O_i^F, C_i, R_i, \omega_i, \varpi_i, cn_i]
+    \label{eq:3-9}
+\end{equation}
+
+计算单元模型内部参数的详细定义参见第二章计算单元建模内容。
+
+
+\subsection{星载实时任务-星载计算资源映射匹配}
+
+本节在任务队列更新和计算资源更新和优先级排序的基础上，根据任务属性、任务对资源的需求以及任务性能要求，详细描述星载实时任务与计算资源的映射匹配过程。首先以典型示例说明FTRMFF算法的局限性（3.2.3.1），然后依次提出本文的四个静态调度算法（3.2.3.1-3.2.3.3），最后给出调度结果的完备性检查方法（3.2.4）。
+
+为方便论述，本节先以一个典型分布式实时系统和一组典型星载任务为例，针对星载实时任务-星载计算资源映射匹配进行说明，采用甘特图对调度的效果进行清晰展示和说明。之后在3.3节中，设计大量随机的星载任务模型和计算单元模型，对本节算法进行综合评价比对。
+
+FTRMFF算法是基于RMS的典型算法之一，众多研究都是以FTRMFF算法为基础开展的\cite{Bertossi1999FTRMFF}。FTRMFF算法中优先级确定与RMS一致按照周期倒排，主副版本具有相同的优先级，在单个处理单元按照RMS算法开展调度\cite{Bertossi1999FTRMFF}。
+
+以一个具有7个卫星计算单元组成的分布式计算系统为例，每个卫星包括一个计
+算单元，组成的星载计算系统为$PU = [P_i]$，$i \in [1,7]$。
+
+由于FTRMFF算法中假设计算单元具有相同性能，未考虑异构硬件能力，因此
+在该示例中仅考虑性能相同的计算单元，仅评估计算单元的定点计算能力，不考虑浮
+点算力、智能算力、通信能力、功耗和可靠性因素。根据计算单元模型，设置$P_i$均是
+具有64MIPS能力的计算单元：
+\begin{equation}
+    P_i = [64\ 0\ 0\ 0\ 1\ 0\ 0\ i]
+    \label{eq:3-10}
+\end{equation}
+
+由于FTRMFF算法主要针对双模冷备份任务进行调度，本文以一个具有6个实时任务的星载实时任务集$\tau = [\tau_i]$，$i \in [1,6]$为例，仅包括一个四模热备份硬实时任务，其他热备份硬实时任务调度机制类似，在此以冷备份软实时任务为主进行比较：
+\begin{equation}
+    \tau = [\tau_{ph1}, \tau_{ps1}, \tau_{ps2}, \tau_{ps3}, \tau_{ps4}, \tau_{ps5}]
+    \label{eq:3-11}
+\end{equation}
+
+其中，$\tau_{ph1}$为四机热拜占庭热备份周期性硬实时任务；
+
+$\tau_{ps1}$、$\tau_{ps2}$、$\tau_{ps3}$为三机冷备份容错周期性软实时任务；
+
+$\tau_{ps4}$、$\tau_{ps5}$为双机冷备份容错周期性软实时任务。
+
+任务仅考虑定点算力需求，不考虑浮点算力、智能算力、通信能力、功耗和可靠
+性等需求，按照第二章任务模型，设置6个不同任务如下：
+\begin{equation}
+\begin{aligned}
+    \relax[\tau_i] = &[64\ 0\ 0\ 0\ 1\ 5\ 5\ 1\ 1\ 0\ 0\ 4\ 1;\\
+               &\ 128\ 0\ 0\ 0\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 2;\\
+               &\ 256\ 0\ 0\ 0\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 3;\\
+               &\ 256\ 0\ 0\ 0\ 1\ 20\ 20\ 1\ 1\ 0\ 0\ 3.5\ 4;\\
+               &\ 512\ 0\ 0\ 0\ 1\ 20\ 20\ 1\ 1\ 0\ 0\ 2.5\ 5;\\
+               &\ 1984\ 0\ 0\ 0\ 1\ 40\ 40\ 1\ 1\ 0\ 0\ 2.5\ 6]
+\end{aligned}
+    \label{eq:3-12}
+\end{equation}
+
+其中主版本任务待调度数量为$\mathit{Nm}=6$。
+
+根据第2章的主副版本容错调度策略，给主版本任务配置配套的副版本任务：
+$B = [\beta_i]$，$i \in [1,11]$，副版本任务待调度数量为$Nb=11$。为描述简便和图形显示清晰，设置：
+\begin{equation}
+\begin{aligned}
+    \relax[\beta_i] &= [\beta_{ph1}^1, \beta_{ph1}^2, \beta_{ph1}^3, \beta_{ps1}^1, \beta_{ps1}^2, \beta_{ps2}^1, \beta_{ps2}^2, \beta_{ps3}^1, \beta_{ps3}^2, \beta_{ps4}, \beta_{ps5}] \\
+              &= [\beta_1^1, \beta_1^2, \beta_1^3, \beta_2^1, \beta_2^2, \beta_3^1, \beta_3^2, \beta_4^1, \beta_4^2, \beta_5^1, \beta_6^1]
+\end{aligned}
+    \label{eq:3-13}
+\end{equation}
+
+则副版本集合描述如下：
+\begin{equation}
+\begin{aligned}
+    \relax[\beta_1^1, \beta_1^2, \beta_1^3, \beta_2^1, \beta_2^2, \beta_3^1, \beta_3^2, \beta_4^1, \beta_4^2, \beta_5^1, \beta_6^1] \\
+    = [&64\ 0\ 0\ 0\ 1\ 5\ 1\ 1\ 1\ 0\ 0\ 4\ 1; \\
+       &64\ 0\ 0\ 0\ 1\ 5\ 1\ 1\ 1\ 0\ 0\ 4\ 1; \\
+       &64\ 0\ 0\ 0\ 1\ 5\ 1\ 1\ 1\ 0\ 0\ 4\ 1; \\
+       &128\ 0\ 0\ 0\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 1; \\
+       &128\ 0\ 0\ 0\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 1; \\
+       &256\ 0\ 0\ 0\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 1; \\
+       &256\ 0\ 0\ 0\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 1; \\
+       &256\ 0\ 0\ 0\ 1\ 20\ 20\ 1\ 1\ 0\ 0\ 3.5\ 1; \\
+       &256\ 0\ 0\ 0\ 1\ 20\ 20\ 1\ 1\ 0\ 0\ 3.5\ 1; \\
+       &512\ 0\ 0\ 0\ 1\ 20\ 20\ 1\ 1\ 0\ 0\ 2.5\ 1; \\
+       &1984\ 0\ 0\ 0\ 1\ 40\ 40\ 1\ 1\ 0\ 0\ 2.5\ 1]
+\end{aligned}
+    \label{eq:3-14}
+\end{equation}
+
+根据上述模型可知，$[\tau_i]$的超周期$PT$为$\tau_i$的执行周期的最小公倍数，如下所示，
+$\text{lcm}()$为求最小公倍数函数：
+\begin{equation}
+    PT = \text{lcm}(5,10,10,20,20,40) = 40
+    \label{eq:3-15}
+\end{equation}
+
+FTRMFF算法的副版本任务可以隐性被动执行，仅当主版本任务无法正常完成时启动副版本任务，可在不减少系统任务可靠性的基础上，减少资源的冗余使用，将资源保留下来用于其它最大努力任务的分配。
+
+假设：
+
+\begin{enumerate}[label=\arabic*),nosep]
+\item 主版本任务$\tau_i$分配在$P_j$计算单元的最坏运行时间（Worst-Case Execution Time，WCET）为$\mathit{WCET}_{ij}$；
+\item 其对应的备版本任务$\beta_i$分配在$P_k$计算单元的运行时间为$W_{ik}^b$，其中$i \neq k$。
+\end{enumerate}
+
+则任务的主动/被动调度属性$\text{status}$决定于主份任务在$P_j$结束后且任务截止$D_i$前
+副版本任务能否在分配的计算单元$P_k$完成计算，如下公式所示\cite{Bertossi1999FTRMFF}：
+\begin{equation}
+    \text{status}(\beta_i) =
+    \begin{cases}
+        active, & D_i - \mathit{WCET}_{ij} < W_{ik}^b \\
+        passive, & D_i - \mathit{WCET}_{ij} \geq W_{ik}^b
+    \end{cases}
+    \label{eq:3-16}
+\end{equation}
+
+在无故障情况下，按照FTRMFF分配策略，在第一个超周期$PT$为$[0,40]$产生的调度方案如表3.3所示，针对上述$NT = \mathit{Nm} + \mathit{Nb} = 17$个任务需要7个计算单元，总的执行时间为190ptu（processing time unit，星载时间当量）。计算单元利用率分别为1、0.8、0.8、0.6、0、0.78、0.78，任务后面标注的(P)表示该任务为被动运行：
+
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+
+\begin{table}[htbp]
+\centering
+\caption{FTRMFF分配策略调度方案}
+\begin{tabular}{|C{2cm}|C{4cm}|C{3cm}|C{3cm}|}
+\hline
+计算单元 & 任务 & 执行时间（ptu） & 计算单元占用率 \\
+\hline
+$P_1$ & $\tau_1$，$\tau_2$，$\tau_3$，$\tau_4$ & 40 & 100\% \\
+\hline
+$P_2$ & $\beta_1^1$，$\beta_2^1$(P)，$\beta_3^1$，$\beta_4^1$ & 32 & 80\% \\
+\hline
+$P_3$ & $\beta_1^2$，$\beta_2^2$(P)，$\beta_3^2$，$\beta_4^2$ & 32 & 80\% \\
+\hline
+$P_4$ & $\beta_1^3$，$\tau_5$ & 24 & 60\% \\
+\hline
+$P_5$ & $\beta_5^1$(P) & 0 & 0\% \\
+\hline
+$P_6$ & $\tau_6$ & 31 & 78\% \\
+\hline
+$P_7$ & $\beta_6^1$ & 31 & 78\% \\
+\hline
+\end{tabular}
+\end{table}
+
+为直观展示FTRMFF算法在示例任务集上的调度效果，图\ref{fig:3.2}给出了第一个超周期的调度甘特图，横坐标为运行时间（单位为星载时间当量ptu），纵坐标为计算单元编号。从图中可以看出，FTRMFF将主版本任务集中在少数计算单元上，导致冷备份任务（如 $\tau_{3}$ 、 $\tau_{4}$）的副版本与主版本运行时间高度重叠，无法设置为被动执行模式，造成资源浪费。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures_new/method_3/figure3.2.pdf}
+    \caption{FTRMFF调度算法第一个超周期调度甘特图}
+    \label{fig:3.2}
+\end{figure}
+
+
+针对上述任务进行分析和仿真结果图\ref{fig:3.2}可知，针对上述星载任务，FTRMFF的调度效率未能达到最优，分析原因主要包括：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 由于采用首次适应策略，将主版本尽可能多的安排在首次适应的处理单元上，导致冷备份 $\tau_{3}$、 $\tau_{4}$按照上述策略分配时，主要考虑主版本的可调度性，未考虑主版本的最小完成时间和与截止时间相比的紧迫性，导致三个主版本最大完成时间接近截止时间，如果主版本运行结束时报错无法完成任务，此时没有足够的时间让副版本启动并完整执行，无法设置副版本任务为被动运行，因此仅有副版本任务 $\beta_2^1$、$\beta_2^2$、$\beta_5^1$能被动运行。
+
+    \item 针对多模冷备份任务 $\tau_{2}$、 $\tau_{3}$、 $\tau_{4}$的调度，其多模副版本与主版本任务运行时间几乎重叠，导致无法被动执行。以 $\tau_{3}$为例的三模冷备份任务最优设计思路为仅有主版本任务运行，副版本任务不运行以在轨退火来提升星载计算单元的在轨寿命，仅在主版本任务故障后启动第一个副版本任务，第一个副版本任务失败后再启动第二个任务。而FTRMFF的调度将三个副版本任务均显性运行，降低了多模冷备份任务的可靠性。且被动运行的副版本任务占用的机时可用于调度其他任务，造成了资源浪费。
+\end{enumerate}
+
+本文基于上述问题，面向星载环境提出了一套优化的静态实时任务调度算法，首先针对主副版本任务调度进行优化，提出了一套面向星载任务的主-多副版本优化容错调度算法，降低了主副版本任务调度对计算资源的消耗；然后分别提出了综合匹配单调速率调度算法和基于帕累托前沿实现优化匹配算法，综合考虑调度算法的可靠性和功耗消耗，使其具有全局更优效果，更适合星载任务调度环境。
+
+
+\subsubsection{主-多副版本优化容错调度}
+
+文首先从主副版本调度优化入手，本节提出了一种面向星载任务的主-多副版本优化容错调度算法（MBOS，Multi-Backup Optimized Scheduling），针对多副版本、冷热备份混合的星载任务进行优化调度，通过主副版本互斥优化等设计，满足星载环境的高可靠需求（避免单点故障）和资源受限（通过被动执行节省资源）的特点。
+
+设置参数如下：
+
+待调度任务序列为：$\mathbf{TD} = [TD_i] = [\tau; \beta]$，待调度任务数量为$NT = \mathit{NM} + \mathit{Nb}$，$i \in [1, NT]$，调度优先级为$\sigma_i$。
+
+计算任务$\tau_i$在$P_k$的运行时间和最坏执行时间分别为$W_{ik}$和$\mathit{WCET}_{ik}$；
+
+总任务分配表为$\mathit{MAP}$，得到主版本任务表和副版本任务表$\mathit{MAP}\_T$和$\mathit{MAP}\_B$。
+
+调度任务时，如果最坏执行时间满足截止时间要求$\mathit{WCET}_{ik} \leq D_i$，则分配$\tau_i$在
+$P_k$（$\mathit{MAP}\_T(i) = k$），副版本任务按照同样策略开始分配。
+
+
+在上述参数设置的基础上，本文设计的算法的调度遵循如下调度原则：
+
+1）\, 主副版本任务互斥原则的优化
+
+由于星载任务多存在多模冗余备份的副版本，本文针对主副版本任务设置互斥原则如下：
+
+\begin{enumerate}[label=\alph*),nosep]
+    \item 容错主副版本分配约束：相同任务的主版本和副版本不能运行在相同计算单元上。如果主副版本任务运行在相同计算单元，该计算单元故障后将导致任务无法运行。
+    \item 容错副版本分配约束：相同主版本任务对应的副版本任务不能运行在相同计算单元上。如果同任务的副版本任务均运行在相同计算单元，将造成多模冗余副版本任务的可靠性降级，如果该计算单元故障后将导致所有副版本任务无法运行，不能满足星载任务调度高可靠性的要求。
+    \item 为化简计算单元调度，不对计算单元进行抢占设计，因此相同的时间内相同计算单元不能同时运行多个任务。相同计算单元的任务可以分片运行，但是不进行抢占操作，运行时间不能冲突。
+    \item 热备份任务由于涉及多机比对和交互，其副版本任务需要与主版本任务同时启动，且不可设置为被动运行状态。
+    \item 冷备份任务的副版本如果和主版本任务没有重叠，可设置为被动运行状态。
+\end{enumerate}
+
+该设计原则为后续调度的基础，通过增加副任务的互斥关系减少调度所需的计算单元的数量。
+
+2）\, 待调度任务序列优先级设计的优化
+
+由图\ref{fig:3.2}可知，冷备份主版本任务需要尽可能早完成运行，为其故障后副版本任务留下充足的时间。在满足任务调度可靠性、可调度的基础上，引入松弛因子时间 $SL_i = D_i - \mathit{WCET}_{ik}$ ，并设置任务调度优先级的制定依据如下：
+
+\begin{enumerate} [label=\alph*),nosep]
+    \item 单调原则：依据单调速率调度的理论基础，为保证可调度性，周期越小的任务，调度优先级越高：$T_i \leq T_k$，$\sigma_i < \sigma_k$，$i \in [1, NT]$，$k \in [1, NT]$；
+    \item 任务重要程度优先原则：根据3.2.1节中所述双阶段优先级排序原则，按照重要程度对任务优先级进行划分。热备份任务优先级较高，设置热备份任务优先级高于同周期的冷备份任务，可以尽可能提升热备份任务副版本同时启动的概率；可靠性优先原则：相同调度周期的多机备份任务，备份单机越多的任务优先级越高，例如三机任务优先级高于双机任务；即优先级拜占庭容错任务>三机热备份容错任务>双机热备份容错任务>三机冷备份容错任务>双机冷备份容错任务。
+    \item 主版本优先原则：相同任务的主版本和副版本任务，主版本优先调度；
+    \item 紧张任务优先原则：相同优先级的任务，松弛因子越小的任务，优先级越高，$SL_i \leq SL_k \cap T_i = T_k$，$\sigma_i < \sigma_k$，$i \in [1, NT]$，$k \in [1, NT]$。通过将距离截止时间近的任务优先调度，使其松弛时间增加，提升副版本的被动执行概率；
+\end{enumerate}
+在此基础上，任务调度还需要满足以下任务与计算单元的适配性约束：
+
+\begin{enumerate}[label=\alph*),nosep]
+    \item 完整执行约束：任务分配在计算单元上需保证任务完整执行，即任务最坏执行时间不大于任务截止时间；
+    \item 截止时间约束：任务完成时间不得大于任务截止时间和下一个任务开始时间；
+    \item 任务独占性约束：一个任务仅能够被划分至唯一的计算单元上执行；
+    \item 资源独占性约束：一个计算单元同一时间仅能运行一个任务。
+\end{enumerate}
+
+在上述原则基础上，将任务集合进行优先级排序，优先级高的排在前面，得到调
+度任务集合如下：
+\begin{equation}
+    [\tau_1, \beta_1^1, \beta_1^2, \beta_1^3, \tau_3, \beta_3^1, \beta_3^2, \tau_2, \beta_2^1, \beta_2^2, \tau_4, \beta_4^1, \beta_4^2, \tau_5, \beta_5^1, \tau_6, \beta_6^1]
+    \label{eq:3-17}
+\end{equation}
+
+调度结果如表\ref{3.4}所示，任务调度所需实际运行的计算单元仍然为7个，总执行时间为158个时间单位，计算单元占用率分别为1、0.4、0.4、0.6、0、0.78、0.78。
+
+\begin{table}[htbp]
+\centering
+\caption{优化调度优先级后调度方案}
+\label{3.4}
+\begin{tabular}{|C{2cm}|C{4cm}|C{3cm}|C{3cm}|}
+\hline
+计算单元 & 任务 & 执行时间（ptu） & 计算单元占用率 \\
+\hline
+$P_1$ & $\tau_1$，$\tau_2$，$\tau_3$，$\tau_4$ & 40 & 100\% \\
+\hline
+$P_2$ & $\beta_1^1$，$\beta_2^1$(P)，$\beta_3^1$(P)，$\beta_4^1$ & 16 & 40\% \\
+\hline
+$P_3$ & $\beta_1^2$，$\beta_2^2$(P)，$\beta_3^2$(P)，$\beta_4^2$ & 16 & 40\% \\
+\hline
+$P_4$ & $\tau_5$，$\beta_1^3$ & 24 & 60\% \\
+\hline
+$P_5$（未启动） & $\beta_5^1$(P) & 0 & 0\% \\
+\hline
+$P_6$ & $\tau_6$ & 31 & 78\% \\
+\hline
+$P_7$ & $\beta_6^1$ & 31 & 78\% \\
+\hline
+\end{tabular}
+\end{table}
+
+为验证优先级优化策略的有效性，图\ref{fig:3.3}展示了经过优先级排序后的调度甘特图，被动执行的任务采用白色填充显示，横坐标为运行时间，纵坐标为计算单元编号。对比图\ref{fig:3.2}可见，优化后主动任务的执行时间降低16.8\%，计算单元 $P_2$ 和 $P_3$ 的占用率从80\%降至40\%，表明优先级排序有效缓解了资源紧张。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures_new/method_3/figure3.3.pdf}
+    \caption{优化优先级后第一个超周期调度甘特图}
+    \label{fig:3.3}
+\end{figure}
+
+3）\, 多副版本互斥调度的优化
+
+虽然优化优先级后占用计算单元有效运行时间缩短，但是在冷备份方面并没有体现出优势。表现为：由于采用首次适应策略，将 $\tau_2$ ，$\tau_3$，$\tau_4$划分在第一个计算单元，其副版本任务几乎重叠，如果主版本任务发生故障，需要两个被动版本同时主动显性执行，增加了系统调度的冗余执行时间的资源，丧失了冷备份任务的容错优势。
+
+本文针对星载混合需求的容错任务，在主副版本任务互斥原则的优化的基础上，设计了一套多副版本互斥调度的算法，设计思路如下：
+
+优先安排相同任务的主版本任务和热备份的副版本任务，按照尽早开始的策略进行首次适应的分配；
+副版本任务逐一排布，按照以下策略：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 排布时首先获取主版本任务占用的时间片，然后依次获取已经调度的副版本任务占用的时间片，优先按照倒序排布，从截止时间开始向前寻找可用时间，如果副版本任务最小开始时间小于已排布任务的最大完成时间，则任务可分配，调度完成；
+    \item 如果不可分配，则从周期起始时间开始向后寻找可用时间，如果副版本最大完成时间小于其他同版本任务的起始时间，则任务可分配，调度完成；
+    \item 如果两者均不可分配，则将任务分解为多个片段，分散在周期的不同空闲时间段中执行，此时引入重叠惩罚因子，综合评估分片方案的质量（重叠度、片段数量等），结合前向、后向和混合分片策略最小化与其他版本的时间重叠。
+\end{enumerate}
+
+分片调度算法的伪代码如表\ref{3.5}所示：
+
+\captionof{table}{分片调度算法伪代码}
+\label{3.5}
+\begin{tcolorbox}[
+    title={\textbf{算法：分片调度算法}},
+    fonttitle=\bfseries,
+    colback=white,
+    colframe=black,
+    coltitle=black,
+    colbacktitle=white,
+    boxrule=0.8pt,
+    titlerule=0.8pt,
+    sharp corners,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    breakable,
+]
+\textit{\textbf{输入：}计算单元已有任务，周期起止时间，任务运行时间，避免时间段 \\
+\textbf{输出：}分片方案}
+
+\medskip
+\textit{Begin:}
+\begin{quote}
+    \textit{// 1. 合并所有需要避免的时间段} \\
+    \textit{avoid\_times =合并时间段(其他版本时间，其他备份版本时间)}
+
+    \medskip
+    \textit{// 2. 获取计算单元空闭窗口} \\
+    \textit{free\_windows = 计算空闲窗口(计算单元已有任务，avoid\_times)}
+
+    \medskip
+    \textit{// 3. 尝试前向分片} \\
+    \textit{segments =前向分片(free\_windows，任务运行时间，avoid\_times)} \\
+    \textbf{\textit{if}} \textit{ 质量合格(segments) \,\, \textbf{return} \,  segments}
+
+    \medskip
+    \textit{// 4. 尝试后向分片} \\
+    \textit{segments = 后向分片(free\_windows，任务运行时间，avoid\_times)} \\
+    \textbf{\textit{if}} \textit{质量合格(segments) \,\, \textbf{return} \, segments}
+
+    \medskip
+    \textit{// 5. 尝试动态规划最优分片} \\
+    \textit{segments = 动态规划分片(free\_windows，任务运行时间，avoid\_times)} \\
+    \textit{\textbf{return} \, segments}
+\end{quote}
+
+\textit{End}
+
+\bigskip
+\textbf{前向分片算法 \textit{(ForwardFragmentation)}}
+\smallskip
+
+\textit{\textbf{输入：}空闲窗口，总运行时间，避免时间段 \\
+\textbf{输出：}分片集合}
+
+\medskip
+\textit{Begin:}
+
+\begin{quote}
+\textit{剩余时间 = 总运行时间 \\
+    当前时间 = 周期开始 \\
+    egments = [\,]}
+
+    \textit{\textbf{while} 剩余时间 > 0 \textbf{and} 有空闲窗口：}
+    \begin{quote}
+        \textit{窗口 = 找下一个空闲窗口(当前时间，向前)} \\
+        \textit{// 计算可分配时间} \\
+        \textit{分配时间 = min(剩余时间, 窗口大小)} \\
+        \textit{// 检查重叠是否可接受} \\
+        \textit{重叠 = 计算重叠(窗口，避免时间段)} \\
+        \textit{\textbf{if} 重叠比例 $\leq $ 阈值：}
+        \begin{quote}
+           \textit{创建分片(窗口，分配时间) \\
+            剩余时间 -= 分配时间 \\
+            当前时间 = 分片结束时间}
+        \end{quote}
+
+        \textit{\textbf{else:}}
+
+        \begin{quote}
+            \textit{跳过该窗口}
+        \end{quote}
+
+        \textbf{\textit{end if}}
+    \end{quote}
+
+    \textbf{\textit{end while}}
+
+    \textit{\textbf{return}(剩余时间 == 0)\, ?\, segments : [\,]}
+    
+\end{quote}
+\textit{End}
+
+
+\bigskip
+\textbf{后向分片算法\textit{(BackwardFragmentation)}}
+\smallskip
+
+\textit{\textbf{输入：}空闲窗口，总运行时间，避免时间段 \\
+\textbf{输出：}分片集合}
+
+\medskip
+\textit{Begin:}
+
+\begin{quote}
+\textit{剩余时间 = 总运行时间 \\
+    当前时间 = 周期开始 \\
+    egments = [\,]}
+    
+    \textit{\textbf{while} 剩余时间 > 0 and 有空闲窗口:}
+    \begin{quote}
+    \textit{窗口 = 找下一个空闲窗口(当前时间, 向后)\\
+        分配时间 = min(剩余时间, 窗口大小)\\
+        分段开始 = 窗口结束 - 分配时间\\
+        重叠 = 计算重叠(分段开始, 窗口结束, 避免时间段)}
+        
+        \textit{\textbf{if} 重叠比例 ≤ 阈值:}
+        \begin{quote}
+            \textit{创建分片(分段开始, 窗口结束)\\
+             剩余时间 -= 分配时间\\
+             当前时间 = 分段开始}
+        \end{quote}
+        
+        \textit{\textbf{else}}
+        \begin{quote}
+            \textit{跳过窗口}
+        \end{quote}
+        
+        \textit{\textbf{end if}} 
+    \end{quote}
+
+    \textit{\textbf{end while}}
+
+    \textit{\textbf{return}(剩余时间 == 0)\, ?\, segments : [\,]}
+    
+\end{quote}
+
+\textit{End}
+
+\bigskip
+\textbf{动态规划分片算法 \textit{(DPFragmentation)}}
+\smallskip
+
+\textit{\textbf{输入:} 离散化时间单元, 总运行时间, 避免时间段\\
+\textbf{输出:} 最优分片方案}
+
+\medskip
+\textit{Begin:}
+\begin{quote}
+
+    \textit{// 离散化时间轴\\
+    时间单元 = 离散化(空闲窗口, 粒度=0.5)\\
+    // 动态规划表\\
+    dp[i][j] = 前i个时间单元分配j时间的最小重叠\\
+    初始化dp[0][0] = 0, 其他为无穷大\\
+    \textbf{for} i = 1 to 时间单元数:}
+
+    \begin{quote}
+       \textit{\textbf{for} j = 0 to 总运行时间:}
+       
+        \begin{quote}
+            \textit{// 不选当前单元
+            dp[i][j] = dp[i-1][j]
+            // 选当前单元\\
+            \textbf{if} j ≥ 1:}
+            \begin{quote}
+                 \textit{重叠 = 计算单元重叠(时间单元[i-1], 避免时间段)\\
+                 dp[i][j] = min(dp[i][j], dp[i-1][j-1] + 重叠)}
+            \end{quote}
+            \textit{\textbf{end if}}
+        \end{quote}
+        \textit{\textbf{end for}}
+    \end{quote}
+    \textit{\textbf{end for}}
+
+    \textit{// 回溯找最优解\\
+    \textbf{if} dp[最后][总运行时间] ≤ 阈值:}
+    \begin{quote}
+        \textit{segments = 回溯分片方案(dp表)\\
+        \textbf{return} segments}
+    \end{quote}
+    \textbf{else}
+    \begin{quote}
+        \textit{\textbf{return} [\,]}
+    \end{quote}
+    \textbf{\textit{end if}}
+    
+\end{quote}
+
+\textit{End}
+
+\end{tcolorbox}
+\par  % 结束当前段落
+\setlength{\parindent}{2em}  % 重新设置缩进（按你文档的缩进值）
+
+    其中，任务分配可调度性计算依据所有任务的最大完成时间是否小于截止时间，最大完成时间的计算公式为：
+\begin{equation}
+    \mathit{WCET}_{ik} = W_{ik} + \sum_{\tau_x \in TD_s \cap (x < i \cap (MAP\_T(x) = k \cup \mathit{MAP}\_B(x) = k))} W_{x\hat{k}}
+    \label{eq:3-18}
+\end{equation}
+
+其中，$\mathit{TD}_s$ 表示 $P_k$ 的已调度序列，$\mathit{MAP}\_T(x) = k$ 表示 $\tau_x$ 主版本任务分配在 $P_k$ 上，$\mathit{MAP}\_B(x) = k$ 表示 $\beta_x$ 副版本任务已分配在 $P_k$ 上。
+
+增加多副版本互斥调度的优化后第一个超周期调度结果如表\ref{3.6}和图 \ref{fig:3.4} 所示：
+
+\begin{table}[h]
+\centering
+\caption{非重叠副版本被动执行和主副版本优先级对调优化后调度方案}
+\label{3.6}
+\begin{tabular}{|C{2cm}|C{3cm}|C{3cm}|C{3cm}|}
+\hline
+计算单元 & 任务 & 执行时间(\textbf{ptu}) & 计算单元占用率 \\
+\hline
+$P_1$ & $\tau_1$，$\tau_2$，$\tau_3$，$\tau_4$ & 40 & 100\% \\\hline
+$P_2$ & $\beta_1^1$，$\beta_2^1$，$\beta_3^1(\text{P})$，$\beta_4^1$ & 24 & 60\% \\
+\hline
+$P_3$ & $\beta_1^2$，$\beta_2^2(\text{P})$，$\beta_3^2$，$\beta_4^2$ & 32 & 80\% \\
+\hline
+$P_4$ & $\tau_5$，$\beta_1^3$ & 24 & 60\% \\\hline
+$P_5$ & $\beta_5^1(\text{P})$ & 0 & 0\% \\\hline
+$P_6$ & $\tau_6$ & 31 & 78\% \\\hline
+$P_7$ & $\beta_6^3$ & 31 & 78\% \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.73\linewidth, height=7.4cm]{figures_new/method_3/figure3.4.pdf}
+    \caption{多副版本互斥调度的优化后第一个超周期调度甘特图}
+    \label{fig:3.4}
+\end{figure}
+
+
+由图3.4可知，经过多副版本互斥调度的优化后，任务调度所需实际运行的计算单元未增加，总执行时间为182个时间单位，计算单元占用率分别为1、0.6、0.8、0.6、0、0.78、0.78。以 $\beta_2$ 、$\beta_3$ 为例的副版本运行时间被延迟到主版本之后，为被动执行增加了可能性。
+
+4）\, 非重叠副版本被动执行和主副版本优先级对调优化
+
+针对冷备份任务，如果副版本和主版本任务运行时间未重叠，则可以将副版本任务设置为隐形被动执行任务，不主动启动，仅主版本任务运行失败后启动。设置主版本任务 $\tau_i$ 的在每个周期$T_i$内最早启动时间和最晚完成时间分别为$TS_i$和$TE_i$；其对应副版本任务$\beta_i$的在每个周期$T_i$内最早启动时间和最晚完成时间分别为$\mathit{TBS_i}$和$\mathit{TBE_i}$；
+
+则：
+\begin{equation}
+status(\beta_i)=
+\begin{cases} 
+active, TBS_i < TE_i \\ 
+passive, TBS_i \ge TE_i 
+\end{cases}
+\label{eq:3-19}
+\end{equation}
+
+在此基础上，引入主副版本优先级对调策略：在超周期范围内，以时间为维度针对各计算单元运行任务进行评估，如果副版本提前于主版本执行完毕且完成时主版本未启动时，主副版本优先级对调,将已执行完的副版本按照主版本执行处理，原有主版本对调为被动启动副版本不再启动执行，已执行的终止执行。
+
+则：
+\begin{equation}
+\begin{aligned}
+status(\beta_i) &=
+\begin{cases} 
+active, & TBS_i < TE_i \\ 
+passive, & TBS_i \ge TE_i 
+\end{cases} \\[1ex]
+status(\tau_i) &=
+\begin{cases} 
+active, & TS_i \ge TBE_i \\ 
+passive, & TS_i < TBE_i 
+\end{cases}
+\end{aligned}
+\label{eq:3-20}
+\end{equation}
+
+
+针对上述任务调度过程进行分析，多模冗余备份 $\beta_3^1$ 和$\beta_3^2$在$P_4$和$P_5$中执行时间重叠，造成了系统资源的冗余。本文针对多模副版本的星载任务实时调度进行进一步优化。
+
+设$\beta_i$和$\beta_k$为相同的主版本任务的副版本任务，本文提出多模副版本被动调度的优化策略，引入多模副版本被动调度策略，如果系统存在多个副版本任务，则若有一个副版本可正常执行，则其余副版本也进行隐性被动执行判断如下，进一步降低系统的资源利用率：
+\begin{equation}
+status(\beta_i)=
+\begin{cases} 
+\mathit{active}, & TBS_i < TES_k \\ 
+\mathit{passive}, & TBS_i \ge TES_k \cap i \neq k \cap status(\beta_k) = \mathit{active} 
+\end{cases}
+\label{eq:3-21}
+\end{equation}
+
+引入非重叠副版本被动执行和主副版本优先级对优化后的调度结果如表\ref{3.7} 和图\ref{fig:3.5} 所示：
+
+\begin{table}[htbp]
+\centering
+\caption{非重叠副版本被动执行和主副版本优先级对优化后调度方案}
+\label{3.7}
+\begin{tabular}{|>{\centering\arraybackslash}m{2cm}|>{\centering\arraybackslash}m{5cm}|>{\centering\arraybackslash}m{2.5cm}|>{\centering\arraybackslash}m{2.8cm}|}
+\hline
+\textbf{计算单元} & \textbf{任务} & \textbf{执行时间 (ptu)} & \textbf{计算单元占用率} \\\hline
+$P_1$ & $\tau_1$ ， $\tau_2$ (P)， $\tau_3$ ，$\tau_4-1$ （分片 1）， $\tau_4-2$ (P)（分片 2）& 28 & 70\% \\ \hline
+$P_2$ & $\beta_1^1$ ， $\beta_1^2$ ， $\beta_3^1$ (P)， $\beta_4^1$ & 24 & 60\% \\ \hline
+$P_3$ & $\beta_1^2$ ， $\beta_2^2$ (P)， $\beta_3^2$ ，$\beta_4^2-1$ （分片 1）， $\beta_4^2-2$ (P)（分片 2）& 28 & 70\% \\ \hline
+$P_4$ & $\tau_5$ ， $\beta_1^3$ & 24 & 60\% \\ \hline
+$P_5$ & $\beta_5^1$ (P) & 0 & 0\% \\ \hline
+$P_6$ & $\tau_6$ & 31 & 78\% \\ \hline
+$P_7$ & $\beta_6^1$ & 31 & 78\% \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures_new/method_3/figure3.5.pdf}
+    \caption{主副版本优先级对调优化第一个超周期调度甘特图}
+    \label{fig:3.5}
+\end{figure}
+
+图\ref{3.5}展示了主副版本优先级对调优化后的调度结果。经过优化的任务被动执行后，执行时间降低为166ptu，$P_1$占用比例降低30\%，$P_3$占用比例降低10\%，降低了资源消耗，节省的计算单元空余时间可用来执行其他任务。
+
+5）\, 执行完毕任务截断优化
+
+根据上图可知，$\tau_4$ 等任务由于不具备被动执行条件无法将主副版本隐形处理，但是在15时刻，其被动任务已完成运行，此时该任务的执行为不必要冗余，本文设计了执行完毕任务截断优化策略，针对已完成的任务（包括主副版本），将正在执行和待执行的任务设置为被动模式，仅当首次完成的任务无法成功完成时才启动。
+
+引入已完成任务截断优化后的调度结果如表\ref{3.8}和图\ref{fig:3.6}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{已完成任务截断优化后调度方案}
+\label{3.8}
+\begin{tabular}{|>{\centering\arraybackslash}m{2cm}|>{\centering\arraybackslash}m{5cm}|>{\centering\arraybackslash}m{2.5cm}|>{\centering\arraybackslash}m{2.8cm}|}
+\hline
+\textbf{计算单元} & \textbf{任务} & \textbf{执行时间 (ptu)} & \textbf{计算单元占用率} \\\hline
+$P_1$ & $\tau_1$ ， $\tau_2$ (P)， $\tau_3$ ，$\tau_4-1$ （分片 1）， $\tau_4-2$ (P)（分片 2）& 28 & 70\% \\ \hline
+$P_2$ & $\beta_1^1$ ， $\beta_1^2$ ， $\beta_3^1$ (P)， $\beta_4^1$ & 24 & 60\% \\ \hline
+$P_3$ & $\beta_1^2$ ， $\beta_2^2$ (P)， $\beta_3^2$ ，$\beta_4^2-1$ （分片 1）， $\beta_4^2-2$ (P)（分片 2）& 28 & 70\% \\ \hline
+$P_4$ & $\tau_5$ ， $\beta_1^3$ & 24 & 60\% \\ \hline
+$P_5$ & $\beta_5^1$ (P) & 0 & 0\% \\ \hline
+$P_6$ & $\tau_6$ & 31 & 78\% \\ \hline
+$P_7$ & $\beta_6^1$ & 31 & 55\% \\ \hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures_new/method_3/figure3.6.pdf}
+    \caption{已完成任务截断后第一个超周期调度甘特图}
+    \label{fig:3.6}
+\end{figure}
+
+图\ref{fig:3.6}显示了第一个超周期的调度甘特图，经过优化的任务被动执行后，总执行时间降低为157，$P_5$负载率降低23\%，降低了资源消耗，节省的计算单元空余时间可用来执行其他任务。
+
+综上，相比传统FTRMFF算法，MBOS通过主副版本互斥分配、被动执行优化和任务截断策略，在保证容错能力的前提下，执行时间和占用计算单元的机时降低17\%，节省的机时可用于调度计算单元；且采用了冷备份任务尽可能时间互斥的策略，增加了冷备份任务调度的可靠性，同时增加了冷备份任务的被动执行比例，有效节省了计算资源。
+
+\textbf{MBOS容错性分析：}
+
+考虑任意计算单元 $P_f$ 发生故障。由主副本互斥原则，对于任意任务 $\tau_i$，其主版本 $\tau_i$ 和所有副版本 $\beta_i^j$ 不可能全部位于 $P_f$ 上（最多只有一个版本位于 $P_f$）。因此，即使 $P_f$ 完全失效，每个任务至少还有一个版本在其他计算单元上可用。
+
+设 $V_i = \tau_i, \beta_i^1, \ldots, \beta_i^m$ 为任务 $\tau_i$ 的所有版本集合。由互斥原则，$|V_i \cap \mathit{MAP}^{-1}(P_f)| \leq 1$，其中 $\mathit{MAP}^{-1}(P_f)$ 表示分配至 $P_f$ 的任务集合。因此，当 $P_f$ 故障时，每个任务至少还有 $m$ 个版本可用（对于有 $m$ 个副版本的任务）或至少主版本可用（对于无副版本的任务）。
+
+设系统中有 $f$ 个计算单元同时故障。对于具有 $m$ 个副本的任务 $\tau_i$，若 $f \leq m$，则至少还有一个版本在正常运行的计算单元上（因为 $m+1$ 个版本分布在 $m+1$ 个不同计算单元上，$f$ 个故障最多摧毁 $f$ 个版本）。因此，任务 $\tau_i$ 仍可完成。
+
+对于拜占庭容错任务（$3f+1$ 个版本），可容忍 $f$ 重任意故障（包括拜占庭故障）。由第二章的拜占庭容错建模，$3f+1$ 个版本分布在 $3f+1$ 个不同计算单元上，即使 $f$ 个单元发生任意故障（包括恶意行为），剩余 $2f+1$ 个单元仍可通过共识算法达成正确结果。
+
+当主版本所在计算单元故障时，管理计算单元需激活对应的被动副本。设故障检测时间为 $\Delta_d$，副本激活时间为 $\Delta_a$，则对于满足 $TBS_i^j \geq TE_i$ 的冷备份副本，其实际开始时间为：
+\begin{equation}    
+T_{\text{start}}^j = \max\bigl(TBS_i^j,\; t_f + \Delta_d + \Delta_a\bigr)
+\label{eq:3-22}
+\end{equation}
+
+因此，可保证副本在截止时间前完成的条件为：$\Delta_d + \Delta_a \leq TBS_i^j - TE_i$。对于高可靠星载系统，通常采用硬件故障检测机制，$\Delta_d + \Delta_a$ 控制在百微秒至毫秒级，在一个 ptu 当量内可以包括，在分片调度下可以满足星载任务的实时性需求。
+
+\textbf{MBOS边界条件分析：}
+
+当 $D_i = T_i$ 时，任务必须在每个周期内完成。由于 $R_{ik}$ 包含了更高优先级任务的抢占影响，且所有任务的周期均为整数倍关系（或通过超周期对齐），因此上述条件保证了任务在每个周期内的可调度性。
+
+当任务周期互质时，超周期 $PT = \operatorname{lcm}(T_1, T_2, \dots, T_{NT})$ 可能非常大。但 MBOS 算法的可调度性分析基于每个任务的独立响应时间，而非超周期内的全局排布。由响应时间分析理论，只要每个任务满足 $R_{ik} \leq D_i$，则在整个超周期内任务集可调度。
+
+则 $R_i$ 的资源利用率为：
+\begin{equation}
+U_i = \sum_{MAP(i)=k} \frac{W_{ik}}{T_i} \label{eq:3-23}
+\end{equation}
+
+由最坏响应时间条件可推导出$U_k$的上界。对于固定优先级调度，Liu和Layland证明当任务周期满足调和关系时，$U_k$的上界可达1；一般情况下，最坏情况上界为$n(2^{1/n}-1)$\cite{Liu2022DensityBound}，其中$n$为任务数量。MBOS算法通过优先级优化和任务放置优化，可接近该上界。
+
+其中，MBOS的最坏响应时间条件基于固定优先级抢占式调度模型，该模型已经隐含了任务可能被高优先级任务打断而分片执行的情况。在MBOS算法中，分片调度是一种主动的调度策略，允许任务被分割成多个片段并在空闲时间窗口中执行，可认为是抢占式调度的一种扩展。当不存在连续的空闲窗口时，分片调度能够利用碎片化的空闲时间，从而可能使任务在更早的时间完成。因此，如果抢占式调度模型下的响应时间满足截止时间，那么通过分片调度（可能引入额外的上下文切换开销）仍然可以满足截止时间，前提是分片开销被控制在可接受的范围内。
+
+\textbf{定理3.1冷备份副版本被动执行优化}
+
+在MBOS算法中，对于任意冷备份任务，若其主版本与某一副版本的执行时间无重叠，即满足：
+\begin{equation}
+    \mathit{TBS}_i^j \ge \mathit{TE}_i 或 \mathit{TBE}_i^j \ge \mathit{TE}_i
+    \label{eq:3-24}
+\end{equation}
+
+则副版本$\beta_1^j$可设置为被动执行模式，仅在主版本执行失败时启动，可以在不降低系统可靠性的前提下保证时间可行且减少资源占用。
+
+\textbf{证明}
+
+以下从时间可行性、容错保障性、资源优化性3个维度展开证明。
+
+\textbf{1）\, 时间可行性证明}
+
+设任务 $\tau_i$ 的周期为 $T_i$，截止时间为 $D_i$（满足 $D_i \leq T_i$），主版本 $\tau_i$ 在计算单元 $P_p$ 上的最坏执行时间为 $W_{ip}$，副版本 $\beta_i^j$ 在计算单元 $P_q$ 上的最坏执行时间为 $W_{iq}^j$，且 $P_p \neq P_q$（主副版本互斥原则）。
+
+\textbf{情形 A（副版本在主版本之后）}
+
+若主版本在 $[TS_i, TE_i]$ 时间窗口内成功执行完毕，则副版本无需启动，时间约束自动满足。
+
+考虑主版本执行失败的情形。假设主版本在时间 $t_f$ 发生故障（$TS_i \leq t_f \leq TE_i$），故障检测机制在 $t_f$ 后 $\Delta_d$ 时间内检测到故障，则副版本的实际启动时间为：      
+\begin{equation}
+T_{\text{start}}^{j} = \max \left( \mathit{TBS}_i^j,\; t_f + \Delta_d \right) \label{eq:3-25}
+\end{equation}
+
+副版本的完成时间为：$T_{\text{complete}}^{j} = T_{\text{start}}^{j} + W_{iq}^{j}$
+
+
+为保证任务在截止时间 $D_i$ 前完成，需满足：$T_{\text{complete}}^{j} \leq D_i$
+
+
+由 $\mathit{TBS}_i^j \geq TE_i$，而 $t_f \leq TE_i$，因此 $t_f + \Delta_d \leq TE_i + \Delta_d$。考虑最坏情况——故障发生在主版本最晚时刻 $TE_i$：
+\begin{equation}
+T_{\text{complete}}^{j} = \max \left( TBS_i^j,\; TE_i + \Delta_d \right) + W_{iq}^{j} \label{eq:3-26}
+\end{equation}
+
+若 $\mathit{TBS}_i^j \geq TE_i + \Delta_d$，则 $T_{\text{complete}}^{j} = TBS_i^j + W_{iq}^{j}$；若 $\mathit{TBS}_i^j < TE_i + \Delta_d$，则 $T_{\text{complete}}^{j} = TE_i + \Delta_d + W_{iq}^{j}$。
+
+由 MBOS 的可调度性条件，副版本在其分配的计算单元 $P_q$ 上满足最坏响应时间条件：
+\begin{equation}
+R_{iq}^j = W_{iq}^j + \sum_{\tau_h \in \mathit{HP}(i) \cap \mathit{MAP}(q)} W_{hq} \leq D_i \label{eq:3-27}
+\end{equation}
+其中 $HP(i)$ 为优先级高于 $\tau_i$ 的任务集合，$MAP(q)$ 为分配至 $P_q$ 的任务集合。
+
+由于副本的最早开始时间 $TBS_i^j$ 是在静态调度时根据已分配任务确定的，且满足 $TBS_i^j + W_{iq}^j \leq D_i$，因此：
+\begin{equation}
+T_{\text{complete}}^j \leq \max \left( \mathit{TBS}_i^j + W_{iq}^j,\; TE_i + \Delta_d + W_{iq}^j \right) \leq D_i \label{eq:3-28}
+\end{equation}
+
+其中$\delta_d$为故障检测延时，在星载系统中可通过心跳机制、看门狗定时器等方式控制在百微秒至毫秒级，远小于任务执行时间。因此，即使在主版本最晚时刻发生故障，副版本仍能在截止时间前完成执行。
+
+\textbf{情形B（副版本在主版本之前）}
+若副版本在主版本之前执行，即$\mathit{TBE}_i^j \ge TS_i$，则副版本可提前完成执行并保存结果。此时有两种子情形：
+
+\textbf{子情形B1：主版本成功执行}。主版本执行完毕后，系统比较主副版本结果（若需要）或直接采用主版本结果，副版本结果可丢弃。
+
+\textbf{子情形B2：主版本执行失败}。此时副版本已提前完成执行，可直接采用其输出结果，无需等待副版本重新启动。
+
+在子情形B2中，任务完成时间即为副版本的完成时间$\mathit{TBE}_i^j$。由静态调度条件，$\mathit{TBE}_i^j \leq D_i$已满足，因此时间可行性得证。
+
+综合情形A和情形B的分析，无论副版本在主版本之前还是之后执行，只要满足无重叠条件，在主版本故障时副版本均能在截止时间前完成执行，时间可行性得证。
+
+
+\textbf{2）\, 容错保障性证明}
+
+冷备份任务的容错要求是：当主版本因故障无法正确完成时，至少有一个副版本能够成功执行并输出正确结果。本文采用主副版本互斥原则确保容错能力：相同任务的主版与副版本不得分配在同一计算单元，同一任务的多个副版本也不得分配在同一计算单元。主副版本互斥原则是保证容错能力的必要条件。
+
+设计算单元 $P_p$ 的故障概率为 $p_p$，$P_q$ 的故障概率为 $p_q$，且故障事件相互独立（由于计算单元物理隔离，此假设合理）。
+
+\textbf{主动执行模式}：副本与主版本同时执行（热备份），任务成功完成当且仅当至少一个版本成功。任务成功概率为：
+\begin{equation}
+R_{\text{active}} = 1 - p_p \times p_q \label{eq:3-29}
+\end{equation}
+
+\textbf{被动执行模式}：副本仅在主版本失败时启动（冷备份）。任务成功概率为：
+\begin{equation}
+R_{\text{passive}} = (1 - p_p) + p_p \times (1 - p_q) = 1 - p_p \times p_q \label{eq:3-30}
+\end{equation}
+
+在被动执行模式下，任务成功包含两种互斥情形：主版本成功执行（概率 $1 - p_p$）；主版本失败但副版本成功执行（概率 $p_p \times (1 - p_q)$）。总成功概率为$(1 - p_p) + p_p \times (1 - p_q) = 1 - p_p \times p_q$，与主动执行模式一致。
+
+当系统存在多个并发故障时，定理 3.1 的结论仍然成立。设系统中最多可容忍 $f$ 重故障，对于具有 $m$ 个副版本的冷备份任务，其容错能力为 $m$ 重故障（$m$ 个副版本分布在 $m$ 个不同计算单元上）。被动执行模式不影响此容错能力，因为故障发生后的副版本激活机制与故障数量无关，只要至少有一个副版本所在的计算单元未故障，该副版本即可被激活。因此，被动执行模式在容错能力上与主动执行模式等价，不降低系统可靠性。
+
+
+\textbf{3）\, 资源优化性证明}
+
+在主动执行模式下，副版本在每个周期均占用计算资源，其资源消耗为：
+\begin{equation}
+C_{\text{active}} = W_{iq}^j \times \frac{PT}{T_i} \label{eq:3-31}
+\end{equation}
+其中 $PT$ 为超周期长度，$\frac{PT}{T_i}$ 为任务在超周期内的释放次数。
+
+在被动执行模式下，副版本仅在主版本故障时启动。设主版本故障概率为 $p_p$，则副版本的平均资源消耗为：
+\begin{equation}
+C_{\text{passive}} = p_p \times W_{iq}^j \times \frac{PT}{T_i} \label{eq:3-32}
+\end{equation}
+由于 $0 \leq p_p < 1$，显然 $C_{\text{passive}} \leq C_{\text{active}}$，且当 $p_p > 0$ 时严格不等式成立。
+
+\textbf{资源节省量最大为：}
+\begin{equation}
+\Delta C = C_{\text{active}} - C_{\text{passive}} = (1 - p_p) \times W_{iq}^j \times \frac{PT}{T_i} \label{eq:3-33}
+\end{equation}
+在星载环境中，计算单元的故障概率 $p_p$ 通常较小（高性能计算单元除外），因此资源节省效果显著。节省的计算资源可用于执行其他任务，提高系统整体资源利用率。
+
+对于情形B（副版本在主版本之前执行），即使采用被动执行模式，副版本仍需在每个周期执行（因为必须在主版本之前完成）。但在主版本成功执行时，副版本的计算结果可被丢弃，不会影响系统功能。然而，从资源消耗角度看，情形B的被动执行模式与主动执行模式资源消耗相同，其优化价值主要体现在时间可行性而非资源节省上。
+
+因此，在满足主副版本执行时间无重叠条件$\mathit{TBE}_i^j \ge TE_i$或$\mathit{TBE}_i^j \ge TS_i$的前提下，将冷备份副版本设置为被动执行模式，可在不降低系统可靠性的前提下有效减少资源占用，提高星载分布式实时系统的资源利用效率。
+
+\textbf{证毕。}
+
+
+本调度算法可容忍不少于1个计算单元故障，故障时该调度结果可启动被动执行的冗余版本，保证系统任务正常运行。
+
+在此基础上，如果出现2重故障，则系统降级，但3模热冷备份任务和4模热备份任务依然可以正常运行；如果出现3重故障，4模热备份任务降级为单份基础模式运行，仅最大可能保障平台安全等关键相关的任务的可靠运行。
+
+例如，在$P_2-P_4$ 和 $P_7$ 注入故障，设置时间在[2, 40]期间不能正常工作，由图\ref{fig:3.7}可知，系统启动被动执行的$\beta_3^1$，$\tau_1$以拜占庭容错模式继续运行，没有任务受到$P_1$损坏影响，可满足星载任务调度的可靠性，仿真结果如图\ref{fig:3.7}所示。此时系统降级运行，在满足软实时任务要求的基础上，兼顾实时、可靠性和容错，适合星载实时任务的高可靠调度和提升计算资源效率。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures//method3/计算单元故障后第一个超周期调度甘特图.png}
+    \caption{计算单元故障后第一个超周期调度甘特图}
+    \label{fig:3.7}
+\end{figure}
+
+MBOS算法在同构环境下效果显著，但星载计算资源通常是异构的。为此，本文进一步提出面向异构计算的容错调度算法。
+
+
+\subsubsection{综合匹配单调速率异构容错调度}
+
+MBOS算法在同构计算环境下表现良好，但仅适合在计算架构相同的分布式计算单元中开展调度，未考虑星载计算单元的异构性。
+部分星载计算单元采用了异构计算架构，不仅包括以CPU为例的定点算力，也包括DSP等在内的浮点算力和GPU等智能算力，任务与资源的性能匹配成为影响调度效率的关键因素，需要针对星载异构计算资源开展调度算法的设计以提升星载调度的资源利用效率。
+
+基于星载异构计算的特点，本文在MBOS算法的基础上，提出一种完成时间优先的异构容错调度算法（WFHFT，Worst-case-time First Heterogeneous Fault Tolerant）。在计算单元综合算力优先级排序的基础上，首先定义调度需要满足的基本约束条件，将其作为任务划分的依据，在此基础上寻求资源利用率的优化。
+
+1） \, 星载计算单元综合算力优先级排序
+
+本文考虑到星载资源受限的特点，引入异构资源与任务性能的匹配因子，针对计算单元的异构计算资源开展评估和优化。
+
+在计算单元 $R_k$ 的定点、浮点、智能算力足够的情况下，任务 $\tau_i$ 在计算单元 $R_k$ 运行的时间为：
+\begin{equation}
+Q_{i,k} = \frac{o_i^C}{O_k^C} + \frac{o_i^D}{O_k^D} + \frac{o_i^F}{O_k^F} + \frac{c_i}{C_k} \label{eq:3-34}
+\end{equation}
+但是通常计算单元的异构算力不能完全匹配任务需求，例如计算单元无专用 DSP 实现专用浮点算力，但是可通过定点算力和智能算力同样实现计算任务，此时需要对任务进行换算。
+
+设置以下参数实现任务需求和计算能力的转换：
+
+a) 浮点任务计算-定点任务计算需求转换参数：$\alpha_{D-C}$；
+
+b) 智能任务计算-定点任务计算需求转换参数：$\alpha_{F-C}$；
+
+$\alpha_{D-C}$ 和 $\alpha_{F-C}$ 根据不同计算资源之间的换算比例选取，例如分别为 $1/8$、$1/100$。
+
+计算 $PU = [P_k], k \in [1, m]$ 中的计算单元算力评估因子：
+\begin{equation}
+O_k = O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F \label{eq:3-35}
+\end{equation}
+记录每个计算单元的 $O_k$，将计算单元数组 $PU$ 按照 $O_k$ 进行降序排列得到新计算单元矩阵 $PU^*$。
+
+2) 星载任务综合算力匹配计算
+
+在计算单元 $P_k$ 的定点、浮点、智能算力足够的情况下，设置任务 $\tau_i$ 与计算单元 $P_k$ 的性能匹配因子 $Q_{i,k}$，作为评估任务分配性能的评价因素：
+\begin{equation}
+Q_{i,k} = \frac{o_i^C + \alpha_{D-C} \times o_i^D + \alpha_{F-C} \times o_i^F}{O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F} + \frac{c_i}{C_k} \label{eq:3-36}
+\end{equation}
+
+星载静态混合分类容错实时调度主要用于将任务划分到各星载计算单元上，并计算任务执行的时间窗口，从而确定任务集的静态调度表。其中，任务划分需要保证任务执行的时序正确性、可靠性和效率约束以及任务集合的可调度性。
+
+WFHFT在MBOS的首次适配调度的优化调度基础上进行改进，将对计算单元的首次适配遍历优化为算力降序后的首次适配遍历，将性能匹配因子$Q_{ik}$作为评价因素，将遍历得到的待调度任务的$Q_{ik}$中选择最小的，分配到相应计算单元中。伪代码如表\ref{3.9}所示：
+
+\captionof{table}{WFHFT 算法伪代码}
+\label{3.9}
+\begin{tcolorbox}[
+    title={\textbf{算法：WFHFT 算法(Worst-case-time First Heterogeneous Fault Tolerant):}},
+    fonttitle=\bfseries,
+    colback=white,
+    colframe=black,
+    coltitle=black,
+    colbacktitle=white,
+    boxrule=0.8pt,
+    titlerule=0.8pt,
+    sharp corners,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    breakable,
+]
+
+
+\textit{\textbf{输入：}} 
+\begin{quote}
+\textit{TD = $\{\tau_1, \tau_2, \dots, \tau_{NT}\}$ \qquad// 待调度任务集合（包括主版本和副版本）} \\
+\textit{PU = $\{P_1, P_2, \dots, P_{NP}\}$  \quad // 可用计算单元集合} \\
+\textit{$D[i]$   \qquad \qquad \qquad \qquad  // 任务$\tau_i$的截止时间} \\
+\textit{super\_period   \qquad \qquad  // 超周期长度} \\
+\textit{$W[i][k]$ \qquad \qquad \qquad  // 任务$\tau_i$在计算单元$P_k$上的最坏执行时间} \\
+\textit{$a_{D-C}, a_{F-C}$    \qquad \qquad // 浮点/智能算力到定点算力的转换参数}
+\end{quote}
+
+\textit{\textbf{输出：}}
+
+\begin{quote}
+\textit{$MAP[i] = k$  \quad \qquad\qquad    // 任务$\tau_i$分配至计算单元$P_k$} \\
+\textit{$schedule[k][t]$   \qquad \qquad  // 计算单元$P_k$上的调度时间表}
+\end{quote}
+
+
+
+\textit{/* 阶段1：计算单元综合算力评估与排序 */ \\
+Function ComputePUPriority($PU$): }
+\begin{quote}
+    \textit{\textbf{for} each $P_k$ in $PU$:}
+    \begin{quote}
+        \textit{// 计算综合算力评估因子} \\
+        $O_k = O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F$ \\
+        \textit{store $O_k$ as $P_k$.compute\_capacity }
+    \end{quote}
+    \textit{// 按综合算力降序排序} \\
+    \textit{PU\_sorted = sort(PU by compute\_capacity descending)} \\
+    \textbf{\textit{return} PU\_sorted}
+\end{quote}
+\textit{/* 阶段2：任务性能匹配因子计算 */} \\
+\textit{Function ComputeMatchFactor($\tau_i$, $P_k$):} \\
+\begin{quote}
+   \textit{ // 计算任务综合算力需求}\\
+    $demand = o_i^C + \alpha_{D-C} \times o_i^D + \alpha_{F-C} \times o_i^F$ \\
+    \textit{// 计算计算单元综合算力供给 }\\
+    $supply = O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F$ \\
+   \textit{ // 计算性能匹配因子（执行时间比例）}\\
+    $Q_{ik} = demand / supply + c_i / C_k$ \\
+    \textit{\textbf{return}} $Q_{ik}$ \\
+\end{quote}
+\textit{/* 阶段3：任务可调度性检查 */} 
+
+\textit{Function IsSchedulable($\tau_i$, $P_k$, current\_schedule):}
+\begin{quote}
+    \textit{// 获取 $P_k$ 上已调度任务的最坏执行时间总和}
+    
+    \textit{W\_k\_sum = sum(W[i][k] for $\tau_j$ in current\_schedule [k])}
+    
+    \textit{// 计算任务 $\tau_i$ 在 $P_k$ 上的最坏响应时间}
+    
+    \textit{$R_{ik}$ = W[i][k] + W\_k\_sum}
+    
+    \textit{// 检查是否满足截止时间约束}\\
+    \textit{\textbf{if} $R_{ik} \leq D[i]$:}
+    \begin{quote}
+        \textit{\textbf{return} True}
+    \end{quote}
+    \textit{\textbf{else:}}
+    \begin{quote}
+        \textit{\textbf{return} False}
+    \end{quote}
+
+\end{quote}
+
+\textit{/* 阶段4：时间窗口查找 */} 
+
+\textit{Function FindTimeSlot($P_k$, $W_{ik}$, $D_i$, current\_schedule):}
+\begin{quote}
+    \textit{// 获取 $P_k$ 上已调度任务的时间窗口}
+    
+    \textit{busy\_intervals = GetBusyIntervals(current\_schedule[$k$], super\_period)}
+    
+    \textit{// 从时间轴起点开始扫描空闲窗口}
+    
+    \textit{$t_{current} = 0$}
+    
+    \textit{\textbf{while} $t_{current} + W_{ik} \leq$ super\_period:}
+        \begin{quote}
+        \textit{// 检查当前时间点是否在忙区间内}
+        
+        \textit{\textbf{if} IsInBusyInterval($t_{current}$, busy\_intervals):}
+            \begin{quote}
+            \textit{$t_{current}$ = GetNextBusyEnd($t_{current}$, busy\_intervals)}
+            
+            \textit{continue}
+            \end{quote}
+        \textit{// 检查从 $t_{current}$ 开始的窗口是否足够}
+        
+        \textit{\textbf{if} HasEnoughSpace($t_{current}$, $W_{ik}$, busy\_intervals):}
+            \begin{quote}
+            \textit{$candidate\_end = t_{current} + W_{ik}$}
+            
+            \textit{\textbf{if} $candidate\_end \leq D_i$:} 
+                \begin{quote}
+                \textit{\textbf{return} $t_{current}$ // 找到合适的时间窗口}
+                \end{quote}
+            \end{quote}
+        \textit{$t_{current}$ = $t_{current}$ + 1 // 继续搜索}
+        \end{quote}
+    \textit{\textbf{return} -1 // 未找到合适窗口}
+\end{quote}
+
+\textit{/* 主算法: WFHFT 调度 */}
+
+\textit{Function WFHFT\_Schedule(TD, PU, D, super\_period, W):}
+\begin{quote}
+    \textit{// 初始化调度结果}
+    
+    \textit{MAP = array[$NT$] initialized to -1}
+    
+    \textit{schedule = array[$NP$] of empty lists}
+    
+    \textit{// 阶段1：计算单元排序}
+    
+    \textit{$PU_{sorted}$ = ComputePUPriority($PU$)}
+    
+    \textit{// 阶段2：任务优先级排序（按 MBOS 优先级规则）}
+    
+    \textit{$TD_{sorted}$ = SortTasksByPriority($TD$) // 周期小优先、关键等级高优先等}
+    
+    \textit{// 阶段3：主循环 - 逐个调度任务}
+    
+    \textit{\textbf{for} each $t_i$ in $TD_sorted$:}
+        \begin{quote}
+        \textit{$best_k$ = -1}
+        
+        \textit{$best_Q$ = INF}
+        
+        \textit{$best_{start\_time}$ = -1}    
+        
+        \textit{// 遍历排序后的计算单元}
+        
+        \textit{for each $P_k$ in PU\_sorted:}
+        \begin{quote}
+        \textit{// 计算性能匹配因子}
+        
+        \textit{$Q_{ik}$ = ComputeMatchFactor($\tau_i$, $P_k$)}
+        
+        \textit{// 可调度性检查} \\
+        \textit{\textbf{if} not IsSchedulable($\tau_i$, $P_k$, schedule):}
+            \begin{quote}
+            \textit{\textbf{continue}}
+            \end{quote}
+        \textit{// 查找可用的时间窗口} \\
+        \textit{start\_time = FindTimeSlot($P_k$, $W[i][k]$, $D[i]$, schedule)} \\
+        \textit{\textbf{if} start\_time >= 0:} 
+            \begin{quote}
+            \textit{// 选择匹配因子最小的计算单元} \\
+            \textit{\textbf{if} $Q_{ik}$ < $best_Q$:} 
+                \begin{quote}
+                \textit{$best_Q$ = $Q_{ik}$} \\
+                \textit{$best_k$ = $k$} \\
+                \textit{$best_{start\_time}$ = start\_time}
+                \end{quote}
+            \end{quote}
+        \end{quote}
+        
+    \textit{// 分配任务}
+    
+    \textit{\textbf{if} $best_k \ge 0$:}
+        \begin{quote}
+        \textit{MAP[i] = best\_k} \\
+        \textit{// 将任务添加到调度表} \\
+        \textit{AddToSchedule(schedule[$best_k$],$\tau_i, best_{start\_time}, W[i][best_k]$)}
+        \end{quote}
+    \textit{\textbf{else}:}
+        \begin{quote}
+        \textit{// 调度失败} \\
+        \textit{\textbf{return} SCHEDULE\_FAIL}
+        \end{quote}
+    \end{quote}
+    \textit{// 阶段4：返回调度结果} \\
+    \textit{\textbf{return }(MAP, schedule)}
+    \end{quote}
+
+\end{tcolorbox}
+\par  % 结束当前段落
+\setlength{\parindent}{2em}  % 重新设置缩进（按你文档的缩进值）
+
+其中，$schedule\_able(i,k)$是任务可调度性评估函数，用于判断实时任务在给定的计算单元上是否能够满足截止时间约束，采用响应时间分析方法计算任务$\tau_i$在计算单元$P_k$上的最坏响应时间$\mathit{WCET_{ik}}$，如下式所示。
+\begin{equation}
+    \mathit{WCET}_{ik} = Q_{ik} + \sum_{x < i \cap (\mathit{MAP}\_T(x)=k \cup MAP\_B(x)=k)} Q_{xk}
+    \label{eq:3-37}
+\end{equation}
+
+$\mathit{WCET_{ik}}$通过循环迭代的方式进行递归计算，其取值小于等于相对截止时间$D_i$则任务可调度；如大于相对截止时间$D_i$，则任务不可调度，需要尝试分配到下一个计算单元上执行。
+
+可执行评估函数为：
+\begin{equation}
+    \text{schedule\_able}(i,k) =
+    \begin{cases}
+        1, & \mathit{WCET}_{ik} \leq Di \\
+        0, & \mathit{WCET}_{ik} > Di
+    \end{cases}
+    \label{eq:3-38}
+\end{equation}
+
+针对上述算法进行仿真，在计算单元模型中引入定点算力、浮点算力、智能算力、通信能力，则设置一个由9个计算单元组成的计算模型如下所示，对于每个计算单元$P_i$：
+\begin{equation}
+\begin{aligned}
+    O_i^C &= 64 \times i; \% cpu\ MIPS \\
+    O_i^D &= 128 \times i; \% DSP\ FLOPS \\
+    O_i^F &= 10 \times i;  \% AI\ TOPS \\
+    C_i &= 80 \times i;  \% communication\ Mbps \\
+    R &= 0.6 + 0.4 \times rand;  \% \ reliability \\
+    \omega_i &= 80 + 20 \times rand; \% power\ onduty \\
+    \varpi_i &= 20 + 10 \times rand; \% power\ not\ on\ duty \\
+    p_i &= [O_i^C, O_i^D, O_i^F, C_i, R_i, \omega_i, \varpi_i, i]
+\end{aligned}
+    \label{eq:3-39}
+\end{equation}
+
+在任务模型引入定点算力、浮点算力、智能算力，未考虑功耗和可靠性因素，则如下所示：
+\begin{equation}
+\begin{aligned}
+    \relax[\tau_i] &= [\tau_{ph1}, \tau_{ps1}, \tau_{ps2}, \tau_{ps3}, \tau_{ps4}, \tau_{ps5}] \\
+    &= [64\ 64\ 128\ 20\ 1\ 5\ 2\ 1\ 1\ 0\ 0\ 4\ 1\ 1; \\
+    &\quad\ 128\ 128\ 64\ 40\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 2\ 1; \\
+    &\quad\ 256\ 128\ 64\ 100\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 3\ 1; \\
+    &\quad\ 256\ 256\ 128\ 80\ 1\ 10\ 10\ 1\ 1\ 0\ 0\ 3.5\ 4\ 1; \\
+    &\quad\ 512\ 256\ 64\ 100\ 1\ 20\ 20\ 1\ 1\ 0\ 0\ 2.5\ 5\ 1; \\
+    &\quad\ 2048\ 1024\ 64\ 120\ 0.9\ 40\ 40\ 1\ 1\ 0\ 0\ 2.5\ 6\ 1]
+\end{aligned}
+    \label{eq:3-40}
+\end{equation}
+
+针对上述主版本任务，按照第2章配置副版本任务。如果不考虑计算资源异构，则按照BMOS调度需要5个计算单元，第一个超周期调度甘特图如图\ref{fig:3.8}所示。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth, height=7.4cm]{figures_new/method_3/figure3.8.pdf}
+    \caption{MBOS调度第一个超周期调度甘特图}
+    \label{fig:3.8}
+\end{figure}
+
+之后按照时间优先的异构容错调度算法（WFHFT）进行调度，图\ref{fig:3.9}显示了第一个超周期的调度甘特图：
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth, height=7.4cm]{figures_new/method_3/figure3.9.pdf}
+    \caption{WFHFT调度算法第一个超周期调度甘特图}
+    \label{fig:3.9}
+\end{figure}
+
+图\ref{fig:3.9}显示了WFHFT第一个超周期的调度过程。在MBOS基础上，WFHFT引入异构算力匹配因子，将任务优先分配至执行最快的计算单元。在9个异构单元的测试环境中，所需计算单元从5个缩减至4个，任务完成时间较MBOS缩短36.1\%。
+
+但WFHFT算法仍存在局限性，WFHFT算法仅在考虑计算资源利用率的基础上针对任务队列开展调度。
+
+在星载调度环境下，系统功耗受限、不可维修、高性能计算阵列可靠性不高等制约因素导致计算资源各自独立不能有效协同，星载计算资源的可靠度和计算性能通常呈反趋势，且性能越高集成度越高的计算单元越容易受到宇宙辐射影响导致计算单元临时故障或永久故障，如果仅考虑计算资源，调度结果的可靠度难以满足任务系统的可靠性需求，任务调度的可靠性和计算资源的利用率无法同时达到最优，限制了星上的智能高速数据处理能力。
+
+除此之外，星载计算系统的通信网络受到星座变轨和调姿的影响，存在易断和时延大的特点，与地面计算调度系统不同，需要针对网络的时延进行特殊的考虑。
+
+因此，针对星载环境的特点，需要引入通信时间、可靠性和功耗因素，在星载任务与计算资源之间的性能映射基础上，补充研究星载任务与计算资源之间的通信映射、可靠性映射和能源映射关系，通过评估因子和评估函数，构建一种轻量化、高可靠星上超算分布式系统级容错计算模型和调度方法，综合考虑任务实时性、负载均衡、功耗和可靠性，解决传统计算系统时间空间分布不均衡的问题，面向空间环境提升系统运行可靠性和利用率。
+
+1）\,通信损耗评估因子
+
+星载任务主要包括：
+
+a)接收数据源端发送的输入数据；
+
+b)开展任务计算；
+
+c)将输出结果发送到任务接收终端。
+
+以姿轨控任务等实时性较强的任务为例，应优先分配至距离敏感器源端和执行机构终端最近的本体卫星内部计算单元中，仅在本星计算单元故障时考虑迁移至其他卫星通过网络实现副版本任务计算。因此，需考虑任务输入路径和输出路径通信损耗，设计通信评估因子。
+
+根据2.2.2节的计算单元通信能力建模，任务在计算单元间的通信延时由路由路径上各节点的通信能力和延时决定，输入信息的通信损耗包括通信延时、路由延时两个方面。
+
+针对任务$\tau_i$的通信描述$sn_i, dn_i, sc_i, dc_i, c_i$
+
+首先计算$route\_map(sn_i, cn_k) = [sn_i, n_1, n_2, \ldots, n_{s_{in}}, cn_k]$，为任务源端$sn_i$和计算单元$cn_k$之间的路径，$s_{in}+1$为$sn_i$、$cn_k$之间链路中转的最小可行路径的最大数目。则输入
+通信延时为：
+\begin{equation}
+    D_{input}^{i,k} = \sum_{j=1 \& n_j \in route\_map(sn_i, cn_k)}^{s_{in}+1} \left(\frac{sc_i}{c_j} + t_{dj}\right)
+    \label{eq:3-41}
+\end{equation}
+
+同理，设置输出路径：
+\begin{equation}
+    route\_map(cn_k, dn_i) = [cn_k, n_1, n_2, \ldots, n_{s_{out}}, dn_i]
+    \label{eq:3-42}
+\end{equation}
+
+$s_{out}+1$为$cn_k$、$dn_i$之间链路中转的最小可行路径的最大数目。
+
+则输出通信延时为：
+\begin{equation}
+    D_{output}^{i,k} = \sum_{j=1 \& n_j \in route\_map(cn_k, dn_i)}^{s_{out}+1} \left(\frac{dc_i}{c_j} + t_{dj}\right)
+    \label{eq:3-43}
+\end{equation}
+
+将其通用化，再考虑本地任务所需通信时间，可得通信损耗评估因子为通信损耗之和，为：
+\begin{equation}
+    D_{ik} = D_{input}^{i,k} + D_{output}^{i,k} + \frac{c_i}{C_k}
+    \label{eq:3-44}
+\end{equation}
+
+在此基础上，考虑到任务在一个超周期内的执行次数，性能匹配评估因子$Q_{ik}$更新为：
+\begin{equation}
+    Q_{ik} = \left(\frac{o_i^C + \alpha_{D-C} \times o_i^D + \alpha_{F-C} \times o_i^F}{O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F} + D_{ik}\right) \times \frac{PT}{T_i}
+    \label{eq:3-45}
+\end{equation}
+
+WFHFT算法以最小化完成时间为目标，但未考虑异构计算单元的可靠性和功耗。星载环境中计算单元的可靠性和功耗约束是需要考虑的重点，高性能计算单元往往可靠性较低、功耗较高，单纯追求时间最优可能导致系统可靠性下降或能源过耗。而星载任务对任务的可靠执行具有非常高的要求，星载受限的计算资源对调度的功耗要求严苛。
+
+因此，本文进行进一步优化，提出一种综合匹配单调速率实时容错（CMRMFT，Comprehensive Matching Rate Monotonic Fault Tolerate）调度算法，将可靠性代价和功耗代价纳入综合评价，基于加权因子综合评价任务与计算单元适配性，在传统仅考虑负载均衡和完成时间的基础上，引入可靠度代价和功耗代价，综合考虑实时性、可靠性和功耗消耗，通过评估函数牵引，提升高性能阵列运行任务的可靠性、降低运行资源消耗。
+
+与WFHFT不同的是，在进行任务-计算单元匹配过程中，CMRMFT在针对计算单元进行综合代价排序的基础上，将对性能匹配因子进行评估的过程设计为对综合评估因子进行评估。综合评估因子包括可靠性评估因子、功耗评估因子。
+
+2）\, 可靠性匹配评估因子
+
+研究星载任务与计算资源之间的可靠性关联关系，针对不同任务类型，例如高可靠强实时、高可靠软实时等，拟分别建立针对异构计算资源的可靠性代价映射关系，计算任务$\tau_i$在$p_k$的可靠性匹配系数$R_{ik}$，实现可靠性匹配。
+
+根据2.2.3节的计算单元可靠性建模，考虑累积工作时间和单粒子效应后的可靠度计算如下：
+
+针对计算单元$P_k$，其在调度时已工作时间为$t_k$小时，将任务$\tau_i$分配给$P_k$后，根据3.4.1资源匹配计算过程，其运行结束的时间为$W_{i,k}$，则$\tau_i$运行的可靠度为：
+\begin{equation}
+    R_k^i = e^{-(\lambda_k t_k + \zeta_k W_{ik} \times \frac{PT}{T_i})}
+    \label{eq:3-46}
+\end{equation}
+
+对于有1个副版本冗余的双机冷和双机热备份任务，设$\tau_i$和$\beta_i$分别分配给$P_j$和$P_k$，则其可靠性为：
+\begin{equation}
+    R^t = 1-(1-R_k^i)(1-R_j^i)
+    \label{eq:3-47}
+\end{equation}
+
+对于有2个副版本冗余的三机热备份任务，设$\tau_i$、$\beta_i^1$和$\beta_i^2$分别分配给$P_j$、$P_k$、
+$P_q$，则其可靠性为：
+\begin{equation}
+\begin{aligned}
+    R^t = 1 &-(1-R_k^i)(1-R_j^i) - (1-R_k^i)(1-R_q^i) \\
+            &-(1-R_j^i)(1-R_q^i) - (1-R_k^i)(1-R_j^i)(1-R_q^i)
+\end{aligned}
+    \label{eq:3-48}
+\end{equation}
+
+对于有2个副版本冗余的三机冷备份任务，设$\tau_i$、$\beta_i^1$和$\beta_i^2$分别分配给$P_j$、$P_k$、
+$P_q$，则其可靠性为：
+\begin{equation}
+    R^t = 1-(1-R_k^i)(1-R_j^i)(1-R_q^i)
+    \label{eq:3-49}
+\end{equation}
+
+对于有3个副版本冗余的四机热备份任务，设$\tau_i$、$\beta_i^1$、$\beta_i^2$和$\beta_i^3$分别分配给$P_j$、$P_k$、$P_q$和$P_s$，则其可靠性为：
+\begin{equation}
+\begin{aligned}
+    R^t = 1 &-(1-R_k^i)(1-R_j^i) - (1-R_k^i)(1-R_q^i) \\
+            &-(1-R_k^i)(1-R_s^i) - (1-R_j^i)(1-R_q^i) \\
+            &-(1-R_j^i)(1-R_s^i) - (1-R_q^i)(1-R_s^i) \\
+            &-(1-R_k^i)(1-R_j^i)(1-R_q^i) - (1-R_k^i)(1-R_j^i)(1-R_s^i) \\
+            &-(1-R_k^i)(1-R_q^i)(1-R_s^i) - (1-R_j^i)(1-R_q^i)(1-R_s^i) \\
+            &-(1-R_k^i)(1-R_j^i)(1-R_q^i)(1-R_s^i)
+\end{aligned}
+    \label{eq:3-50}
+\end{equation}
+
+进行任务分配时，应保证匹配后的任务可靠度优于任务要求的可靠度$r_i$。
+
+则设置可靠度匹配评估因子为：
+\begin{equation}
+    R_{ik} =
+    \begin{cases}
+        r_i - R_k^i, & R^t \geq r_i \\
+        \infty, & R^t < r
+    \end{cases}
+    \label{eq:3-51}
+\end{equation}
+
+任务分配满足任务可靠性要求的时候，可靠度评估因子为[0,1]，数值越大，任务的可获得可靠性挣值越小，用于评估系统任务调度的可靠性。
+
+实际分配主副版本任务的时候，如果无法获取其未分配的副版本任务与计算单元的对应关系，则采用$\beta_i$在平均计算单元$p_e$的可靠性进行计算。
+
+3）\, 能源损耗评估因子
+
+任务$\tau_i$分配给$P_k$后，令$U_{ik}$为计算单元k的资源消耗，由分配到该计算单元上所有任务的资源利用率之和：
+\begin{equation}
+    U_{ik} = W_{ik,static(\tau_i)=active} \times \omega_k \times \frac{PT}{T_i} + W_{ik,static(\tau_i)=passive} \times \varpi_k \times \frac{PT}{T_i}
+    \label{eq:3-52}
+\end{equation}
+
+$PT$为任务周期调度的超周期。
+
+考虑到功耗归一化设计，设置能源损耗评估因子如下所示：
+\begin{equation}
+    B_{ik} = \frac{U_{ik}}{\omega_e}
+    \label{eq:3-53}
+\end{equation}
+
+4）\,综合匹配评估因子
+
+令$f_{ik}$为综合评估指数，在该方案中，将$\tau_i$或者$\beta_i$调度后分配在$p_k$执行，$i \in [1,NT]$，
+$k \in [1,NP]$。
+
+其中$NP$为计算单元总数量，$NT$为任务总数量。
+
+基于归一化思想，将评估因子进行归一化处理：
+
+$Q_{ik}$为任务在被分配的计算单元的性能匹配评估因子，$Q_{ie}$为任务分配在典型计算单元的性能匹配评估因子；
+
+$B_{ik}$为任务在被分配的计算单元的能源损耗评估因子，$B_{ie}$为任务被分配在典型计算单元的能源损耗评估因子；
+
+$R_{ik}$为任务在被分配的计算单元的可靠性匹配评估因子，$R_{ie}$为任务被分配在典型计算单元的可靠性评估因子；
+
+$\theta_r$、$\theta_w$、$\theta_b$分别为可靠性、时间、功耗三个指标的加权因子，范围为$[0,1]$。
+
+则多因素权重评价函数为：
+\begin{equation}
+    f_{ik} = \theta_r R_{ik} + \theta_w Q_{ik} + \theta_b B_{ik}
+    \label{eq:3-54}
+\end{equation}
+
+1）\, 星载计算单元综合评价优先级排序
+
+针对计算单元的算力、功耗和可靠性综合进行评价，则$CM_k = \theta_w \times O_k + \theta_b \times \omega_i / \omega_e + \theta_r \times R_i$为加权归一化后的计算单元综合评价指标，综合评价优先级排序算法记录每个计算单元的$CM_k$，将计算单元数组$PU$按照$CM_k$进行降序排列得到新计算单元矩阵$PU^*$。
+
+2) \, 星载任务综合算力匹配计算
+
+CMRMFT与WFHFT不同，在满足MBOS调度要求的基础上，在每个任务分配的时候不仅考虑运行时间，而是在所有可选计算单元中按序采用综合评估指数对任务分配进行综合评价，评价适配后的综合评估指数是否为最小并选取综合代价最小的计算单元进行调度。
+
+CMRMFT伪代码描述如表\ref{3.10}所示：
+
+\captionof{table}{CMRMFT 算法伪代码}
+\label{3.10}
+\begin{tcolorbox}[
+    title={\textbf{算法：CMRMFT算法 (Comprehensive Matching Rate Monotonic Fault Tolerant):}},
+    fonttitle=\bfseries,
+    colback=white,
+    colframe=black,
+    coltitle=black,
+    colbacktitle=white,
+    boxrule=0.8pt,
+    titlerule=0.8pt,
+    sharp corners,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    breakable,
+]
+
+\textit{\textbf{输入：}} 
+\begin{quote}
+\textit{TD = $\{\tau_1, \tau_2, \dots, \tau_{NT}\}$ \qquad// 待调度任务集合（包括主版本和副版本）} \\
+\textit{PU = $\{P_1, P_2, \dots, P_{NP}\}$  \quad // 可用计算单元集合} \\
+\textit{$D[i]$   \qquad \qquad \qquad \qquad  // 任务$\tau_i$的截止时间} \\
+\textit{super\_period   \qquad \qquad  // 超周期长度} \\
+\textit{$W[i][k]$ \qquad \qquad \qquad  // 任务$\tau_i$在计算单元$P_k$上的最坏执行时间} \\
+\textit{$a_{D-C}, a_{F-C}$    \qquad \qquad // 浮点/智能算力到定点算力的转换参数}\\
+\textit{$\theta_r, \theta_w, \theta_b$	\qquad\quad	// 可靠性、功耗、时间权重因子 ($\theta_r+\theta_w+\theta_b = 1$)}\\
+\textit{$P_e$         \qquad\qquad\quad       // 典型计算单元模型（用于归一化）}
+\end{quote}
+
+\textit{\textbf{输出：}}
+
+\begin{quote}
+\textit{$\mathit{MAP}[i] = k$  \quad \qquad   // 任务$\tau_i$分配至计算单元$P_k$} \\
+\textit{$schedule[k][t]$   \qquad   // 计算单元$P_k$上的调度时间表}\\
+\textit{MC    \qquad\qquad\qquad //综合代价}
+\end{quote}
+
+\textit{/* 阶段1：计算单元综合优先级排序 */} 
+
+\textit{Function ComputePUPriority($PU$, $\theta_r$, $\theta_w$, $\theta_b$, $P_e$):}
+\begin{quote}
+    \textit{\textbf{for} each $P_k$ in $PU$:}
+    \begin{quote}
+        \textit{// 计算算力评估因子} \\
+        \textit{$O_k = O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F$} \\
+        \textit{// 归一化处理} \\
+        \textit{$O_{k\_norm} = O_k / O_e$ // $O_e$ 为典型计算单元的综合算力} \\
+        \textit{$\omega_{k\_norm} = \omega_k / \omega_e$ // $\omega_e$ 为典型计算单元的工作功耗}
+        
+        \textit{$R_{k\_norm} = R_k / R_e$ // $R_e$ 为典型计算单元的可靠度} \\
+        \textit{// 计算综合评估值} \\
+        \textit{$C_k = \theta_w \times O_{k\_norm} + \theta_b \times \omega_{k\_norm} + \theta_r \times R_{k\_norm}$} \\
+        \textit{store $C_k$ as $P_k$.comprehensive\_metric}
+    \end{quote}
+    \textit{// 按综合评估值降序排序} \\
+    \textit{$PU\_sorted = sort(PU \text{ by comprehensive\_metric descending})$} \\
+    \textit{\textbf{return} $PU\_sorted$}
+\end{quote}
+
+\textit{/* 阶段2：通信损耗评估 */} 
+
+\textit{Function ComputeCommDelay($\tau_i$, $P_k$):} 
+\begin{quote}
+    \textit{// 输入通信延时} \\
+    \textit{route\_in = FindRoute($\tau_i.sn$, $P_k.cn$)} \\
+    \textit{$D\_in = 0$} \\
+    \textit{\textbf{for} each node in route\_in:}
+    \begin{quote}
+        \textit{$D\_in += (\tau_i.sc / node.c) + node.t\_d$}
+    \end{quote}
+    \textit{// 输出通信延时} \\
+    \textit{route\_out = FindRoute($P_k.cn$, $\tau_i.dn$)} \\
+    \textit{$D\_out = 0$} \\
+    \textit{\textbf{for} each node in route\_out:} \\
+    \begin{quote}
+        \textit{$D\_out += (\tau_i.dc / node.c) + node.t\_d$}
+    \end{quote}
+    \textit{// 本地通信时间} \\
+    \textit{$D\_local = \tau_i.c / C_k$} \\
+    \textit{\textbf{return} $D\_in + D\_out + D\_local$}
+\end{quote}
+
+\textit{/* 阶段3：性能匹配因子计算（含通信开销） */}
+
+\textit{Function ComputeMatchFactor($\tau_i$, $P_k$):}
+\begin{quote}
+    \textit{// 计算任务综合算力需求} \\
+    \textit{$demand = \tau_i.o^C + a_{D-C} \times \tau_i.o^D + a_{F-C} \times \tau_i.o^F$} \\
+    \textit{// 计算计算单元综合算力供给} \\
+    \textit{$supply = P_k.o^C + a_{D-C} \times P_k.o^D + a_{F-C} \times P_k.o^F$} \\
+    \textit{// 基础执行时间} \\
+    \textit{$exec\_time = demand / supply$} \\
+    \textit{// 通信延时} \\
+    \textit{$comm\_delay = ComputeCommDelay(\tau_i, P_k)$} \\
+    \textit{// 总性能匹配因子（时间）} \\
+    \textit{$Q_{ik} = PT / T_i \times (exec\_time + comm\_delay)$} \\
+    \textit{\textbf{return} $Q_{ik}$}
+\end{quote}
+
+
+\textit{/* 阶段4：可靠性评估因子计算 */} 
+
+\textit{Function ComputeReliabilityFactor($\tau_i$, $P_k$, $t_k$):} 
+\begin{quote}
+    \textit{// 任务在 $P_k$ 上运行后的完成时间} \\
+    \textit{$W_{ik}$ = GetW($\tau_i$, $P_k$)  // 从调度表获取} \\
+    \textit{// 任务运行的可靠度} \\
+    \textit{$R_{ik}$ = $\exp(-\lambda_k \times t_k - \zeta_k \times PT / T_i \times W_{ik})$} \\
+    \textit{// 对于有副版本的任务，需计算综合可靠度} \\
+    \textit{\textbf{if} $\tau_i$ has backups:} 
+    \begin{quote}
+        \textit{// 此处简化处理，实际需根据备份模式计算} \\
+        \textit{$R_{ik}$\_comprehensive = CalculateBackupReliability($\tau_i$, $P_k$, current\_allocation)}
+    \end{quote}
+    \textit{else:} 
+    \begin{quote}
+        \textit{$R_{ik}$\_comprehensive = $R_{ik}$\_see}
+    \end{quote}
+    \textit{// 可靠性评估因子（越小越好）} \\
+    \textit{\textbf{if} $R_{ik}$\_comprehensive $\geq \tau_i.r$:}
+    \begin{quote}
+        \textit{R\_factor = $R_{ik}$\_comprehensive - $R_{ik}$}
+    \end{quote}
+    \textit{\textbf{else:}}
+    \begin{quote}
+        \textit{R\_factor = INF  // 不满足可靠性要求}
+    \end{quote}
+    \textit{\textbf{return} R\_factor}
+\end{quote}
+
+\textit{/* 阶段5：功耗评估因子计算 */} 
+
+\textit{Function ComputePowerFactor($\tau_i$, $P_k$, current\_schedule$)$:}
+\begin{quote}
+    \textit{// 计算 $P_k$ 上的资源利用率} \\
+    \textit{$A_{ik}$ = Get\_active\_W($\tau_i$, $P_k$)  // 从调度表获取主动运行时间} \\
+    \textit{$B_{ik}$ = Get\_passive\_W($\tau_i$, $P_k$)  // 从调度表获取被动运行时间} \\
+    \textit{$power\_avg = PT / T_i \times (A_{ik} + B_{ik})$} \\
+    \textit{// 归一化（相对于典型计算单元）} \\
+    \textit{$P_{e}\_power = P_e.\omega_e$  // 典型计算单元满载功耗} \\
+    \textit{$B_{ik} = power\_avg / P_{e}\_power$} \\
+    \textit{\textbf{return} $B_{ik}$}
+\end{quote}
+
+\textit{/* 阶段6：综合匹配评估因子计算 */} 
+
+\textit{Function ComputeComprehensiveFactor($\tau_i$, $P_k$, $t_k$, current\_schedule):}
+\begin{quote}
+    \textit{// 计算各因子} \\
+    \textit{$Q_{ik}$ = ComputeMatchFactor($\tau_i$, $P_k$)} \\
+    \textit{$R_{ik}$ = ComputeReliabilityFactor($\tau_i$, $P_k$, $t_k$)} \\
+    \textit{$B_{ik}$ = ComputePowerFactor($\tau_i$, $P_k$, current\_schedule)} \\
+    \textit{// 综合评估} \\
+    \textit{if $R_{ik}$ == INF:}
+    \begin{quote}
+        \textit{\textbf{return} INF  // 不满足可靠性要求}
+    \end{quote}
+    \textit{$f_{ik} = \theta_r \times R_{ik} + \theta_w \times Q_{ik} + \theta_b \times B_{ik}$} \\
+    \textit{\textbf{return} $f_{ik}$}
+\end{quote}
+
+\textit{/* 阶段7：任务可调度性检查（含综合评估） */}
+
+\textit{Function IsSchedulableWithComprehensive($\tau_i$, $P_k$, current\_schedule):} 
+\begin{quote}
+    \textit{// 获取 $P_k$ 上已调度任务} \\
+    \textit{$tasks\_on\_k = current\_schedule[k]$}
+    
+    \textit{// 计算最坏响应时间} \\
+    \textit{$R_{ik} = W[i][k]$} \\
+    \textit{\textbf{for} each $\tau_j$ in $tasks\_on\_k$:}
+    \begin{quote}
+        \textit{$R_{ik} += W[i][k]$}
+    \end{quote}
+    \textit{// 检查截止时间} \\
+    \textit{\textbf{if}($R_{ik} > D[i]$):}
+    \begin{quote}
+        \textit{\textbf{return} False}
+    \end{quote}
+    \textit{// 检查主副版本互斥} \\
+    \textit{\textbf{if}\, not CheckMutualExclusion($\tau_i$, $P_k$, current\_allocation):}
+    \begin{quote}
+        \textit{\textbf{return} False}
+    \end{quote}
+    \textit{\textbf{return} True}
+\end{quote}
+
+\textit{/* 阶段8：最优时间窗口查找（考虑综合代价） */} 
+
+\textit{Function FindOptimalTimeSlot($P_k$, $\tau_i$, current\_schedule):}
+\begin{quote}
+    \textit{best\_start = -1} \\
+    \textit{best\_f = INF} 
+    
+    \textit{// 获取空闲窗口} \\
+    \textit{free\_windows = GetFreeWindows(current\_schedule[k], super\_period)}
+    
+    \textit{\textbf{for} \, each window [start, end] in free\_windows:}
+    \begin{quote}
+        \textit{\textbf{if} end - start $\geq$ W[i][k]:}
+        \begin{quote}
+            \textit{// 检查是否满足截止时间} \\
+            \textit{\textbf{if} start + W[i][k] $\leq$ D[i]:}
+            \begin{quote}
+                \textit{// 计算该窗口下的综合评估因子} \\
+                \textit{// 临时假设在此窗口执行} \\
+                \textit{temp\_f = ComputeComprehensiveFactor($\tau_i$, P\_k, t\_k[k], current\_schedule)} \\
+                \textit{\textbf{if} temp\_f < best\_f:}
+                \begin{quote}
+                    \textit{best\_f = temp\_f} \\
+                    \textit{best\_start = start}
+                \end{quote}
+            \end{quote}
+        \end{quote}
+    \end{quote}
+    \textit{\textbf{return} best\_start, best\_f}
+\end{quote}
+
+
+\textit{/* 主算法: CMRMFT 调度 */}
+
+\textit{Function CMRMFT\_Schedule(TD, PU, D, super\_period, W, $\theta_r$, $\theta_w$, $\theta_b$, $P_e$):}
+\begin{quote}
+    \textit{// 初始化} \\
+    \textit{MAP = array[NT] initialized to -1} \\
+    \textit{schedule = array[NP] of empty lists} \\
+    \textit{allocation = array[NT] // 记录任务分配的计算单元} \\
+    \textit{$t_k$ = array[NP] initialized to 0 // 各计算单元累计运行时间}
+    
+    \textit{// 阶段1: 计算单元排序} \\
+    \textit{PU\_sorted = ComputePUPriority(PU, $\theta_r$, $\theta_w$, $\theta_b$, $P_e$)}
+    
+    \textit{// 阶段2：任务优先级排序（按 MBOS 规则）} \\
+    \textit{TD\_sorted = SortTasksByPriority(TD)}
+    
+    \textit{// 阶段3：主循环 - 逐个调度任务} \\
+    \textit{\textbf{for} each $\tau_i$ in TD\_sorted:}
+    \begin{quote}
+        \textit{best\_k = -1} \\
+        \textit{best\_f = INF} \\
+        \textit{best\_start = -1} \\
+        \textit{candidate\_list = []  // 候选计算单元列表}
+        
+        \textit{// 遍历所有计算单元，收集候选} \\
+        \textit{\textbf{for} each $P_k$ in PU:}
+        \begin{quote}
+            \textit{// 可调度性检查} \\
+            \textit{\textbf{if} not IsSchedulableWithComprehensive($\tau_i$, $P_k$, schedule):}
+            \begin{quote}
+                \textit{continue}
+            \end{quote}
+            \textit{// 查找最优时间窗口} \\
+            \textit{start\_time, $f_{ik}$ = FindOptimalTimeSlot($P_k$, $\tau_i$, schedule)} \\
+            \textit{\textbf{if} start\_time $\ge$ 0:}
+            \begin{quote}
+                \textit{candidate\_list.append(\{}
+                \begin{quote}
+                    \textit{`k': $k$,} \\
+                    \textit{`f': $f_{ik}$,} \\
+                    \textit{`start': start\_time}
+                \end{quote}
+                \textit{\})}
+            \end{quote}
+        \end{quote}
+        \textit{// 无可用计算单元} \\
+        \textit{\textbf{if} candidate\_list is empty:}
+        \begin{quote}
+            \textit{\textbf{return} SCHEDULE\_FAIL}
+        \end{quote}
+        \textit{// 按综合评估因子排序} \\
+        \textit{sort(candidate\_list by f ascending)}
+        
+        \textit{// 选择最优候选} \\
+        \textit{best\_candidate = candidate\_list[0]} \\
+        \textit{best\_k = best\_candidate['k']} \\
+        \textit{best\_start = best\_candidate['start']} \\
+        \textit{best\_f = best\_candidate['f']}
+        
+        \textit{// 分配任务} \\
+        \textit{MAP[i] = best\_k} \\
+        \textit{allocation[i] = best\_k}
+        
+        \textit{// 添加到调度表} \\
+        \textit{AddToSchedule(schedule[best\_k], $\tau_i$, best\_start, W[i][best\_k])}
+        
+        \textit{// 更新计算单元累计运行时间} \\
+        \textit{$t_k$[best\_k] += W[i][best\_k]}
+        
+        \textit{// 记录调度信息（用于后续任务的可靠性计算）} \\
+        \textit{UpdateAllocationInfo($\tau_i$, best\_k, best\_start)}
+    \end{quote}
+    \textit{// 阶段4：计算综合代价} \\
+    \textit{MC = ComputeTotalCost(MAP, schedule, $\theta_r$, $\theta_w$, $\theta_b$)}
+    
+    \textit{// 阶段5：返回调度结果} \\
+    \textit{\textbf{return} (MAP, schedule, MC)}
+\end{quote}
+
+
+\textit{/* 辅助函数：主副版本互斥检查 */}\\
+\textit{Function CheckMutualExclusion($\tau_i$, $P_k$, allocation):}
+\begin{quote}
+    \textit{// 如果是副版本} \\
+    \textit{\textbf{if} $\tau_i$.is\_backup:}
+    \begin{quote}
+        \textit{primary\_task = GetPrimaryTask($\tau_i$)} \\
+        \textit{\textbf{if} allocation[primary\_task.id] == $k$:}
+        \begin{quote}
+            \textit{\textbf{return} False // 主副版本在同一计算单元}
+        \end{quote}
+        \textit{// 检查其他副版本} \\
+        \textit{\textbf{for} each other\_backup in GetOtherBackups($\tau_i$):}
+        \begin{quote}
+            \textit{\textbf{if} allocation[other\_backup.id] == $k$:}
+            \begin{quote}
+                \textit{\textbf{return} False // 同一任务的副版本在同一计算单元}
+            \end{quote}
+        \end{quote}
+    \end{quote}
+    \textit{\textbf{return} True}
+\end{quote}
+
+\textit{/* 辅助函数：综合代价计算 */} \\
+\textit{Function ComputeTotalCost(MAP, schedule, $\theta_r$, $\theta_w$, $\theta_b$):}
+\begin{quote}
+    \textit{TC = 0 // 时间代价} \\
+    \textit{RC = 0 // 可靠性代价} \\
+    \textit{PC = 0 // 功耗代价} \\
+    \textit{\textbf{for} each $\tau_i$ in TD:}
+    \begin{quote}
+        \textit{$k = MAP[i]$} \\
+        \textit{\textbf{if} $k \geq 0$:}
+        \begin{quote}
+        \textit{$Q_{ik}$ = ComputeMatchFactor($\tau_i$, PU[k])} \\
+        \textit{$R_{ik}$ = ComputeReliabilityFactor($\tau_i$, PU[k], t\_k[k])} \\
+        \textit{$B_{ik}$ = ComputePowerFactor($\tau_i$, PU[k], schedule)} \\
+        \textit{$TC += Q_{ik}$} \\
+        \textit{$RC += R_{ik}$} \\
+        \textit{$PC += B_{ik}$}
+        \end{quote}
+    \end{quote}
+    \textit{// 综合代价} \\
+    \textit{MC = $\theta_r \times TC + \theta_b \times RC + \theta_w \times PC$} \\
+    \textit{\textbf{return} MC}
+\end{quote}
+
+\end{tcolorbox}
+\par  % 结束当前段落
+\setlength{\parindent}{2em}  % 重新设置缩进（按你文档的缩进值）
+
+采用MBOS、WFHFT、CMRMFT算法进行调度，$\theta_r$、$\theta_w$、$\theta_b$分别设置为0.2、0.4、0.4，调度结果如图\ref{fig:3.10}--图\ref{fig:3.12}所示：
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures_new/method_3/figure3.10.pdf}
+    \caption{MBOS调度算法第一个超周期调度甘特图}
+    \label{fig:3.10}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures_new/method_3/figure3.11.pdf}
+    \caption{WFHFT调度算法第一个超周期调度甘特图}
+    \label{fig:3.11}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures_new/method_3/figure3.12.pdf}
+    \caption{CMRMFT调度算法第一个超周期调度甘特图}
+    \label{fig:3.12}
+\end{figure}
+
+针对MBOS、WFHFT、CMRMFT算法进行对比，分别对比占用的计算单元时间、可靠性代价和功耗代价。其中：$f_{ik} = \theta_r R_{ik} + \theta_w Q_{ik} + \theta_b B_{ik}$
+
+占用的计算单元时间$TC$为一个超周期内所有计算单元被占用的时间；
+
+$$TC = \sum_{i \in [1,NT], j \in [1,NP], \mathit{MAP}(i)=k} Q_{ik} \text{ 为任务调度总的时间代价；}$$
+
+$$RC = \sum_{i \in [1,NT], j \in [1,NP], \mathit{MAP}(i)=k} R_{ik} \text{ 为任务调度总的可靠性代价；}$$
+
+$$PC = \sum_{i \in [1,NT], j \in [1,NP], \mathit{MAP}(i)=k} B_{ik} \text{ 为任务调度总的功耗代价；}$$
+
+综合代价为：$MC = \theta_w \times TC + \theta_r \times RC + \theta_b \times PC$。
+
+对比结果如表\ref{3.11}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{调度方案代价对比}
+\label{3.11}
+\begin{tabular}{|C{2.5cm}|C{3cm}|C{1.5cm}|C{1cm}|C{1cm}|C{1cm}|}
+\hline
+\textbf{调度方案} & \textbf{占用计算单元数量} & \textbf{TC/ptu} & \textbf{RC} & \textbf{PC/W} & \textbf{MC} \\
+\hline
+MBOS调度   & 4 & 79 & 21.16 & 78.49 & 89.52 \\
+\hline
+WFHFT调度  & 4 & 50 & 10.26 & 50.75 & 50.83 \\
+\hline
+CMRMFT调度 & 5 & 47 & 10.75 & 48.95 & 48.95 \\
+\hline
+\end{tabular}
+\end{table}
+
+表\ref{3.11}显示，MBOS未考虑异构计算单元的差异化调度，导致占用计算单元时间较长，调度效率较低。WFHFT的完成时间代价TC为50，较MBOS的79降低了36.7\%，验证了异构算力匹配对缩短任务执行时间的有效性。WFHFT虽然占用的计算单元时间较少，但未考虑通信代价、可靠性和功耗，导致实际运行时间较长、消耗功耗较大；CMRMFT调度综合代价MC为48.95，低于WFHFT的50.83，且其可靠性代价RC和功耗代价PC均优于WFHFT，可以在已经运行的计算单元中获得最好的MC代价。CMRMFT虽然多占用一个计算单元，但由于算法是在已运行的计算单元中进行选择，对正在工作的计算单元数量没有影响，且其总的工作时间较短，可以节省计算资源用于分配最大努力任务，对节省星载平台任务实际占用时间有正收益。CMRMFT在可靠性、功耗和占用时间方面得到平衡，验证了多目标综合优化的必要性，适合星载静态实时容错任务对可靠性、功耗和实时性的综合调度场景。
+
+在上述研究基础上，针对参数$\theta_w$、$\theta_b$、$\theta_r$的影响进行分析。在调度算法的多目标优化框架中，参数$\theta_w$、$\theta_b$、$\theta_r$分别代表任务完成时间、能耗效率和系统可靠性三个关键性能指标的权重系数，且满足归一化约束条件$\theta_w + \theta_b + \theta_r = 1$。
+
+当参数配置为$\theta_w$=1且$\theta_b$=$\theta_r$=0时，算法将单一聚焦于最小化任务的最大完成时间，此时调度策略会优先选择能够最快执行任务的计算资源，而不考虑能耗和可靠性因素。
+
+参数$\theta_b$专门用于量化任务调度过程中的能耗开销权重。若将参数设置为$\theta_w$=$\theta_r$=0且$\theta_b$=1，则调度算法将在保证所有任务在截止时间$D_i$前完成的前提下，全力优化系统的总能耗水平，倾向于选择能效比最高的计算单元。
+
+参数$\theta_r$对应系统可靠性指标。当配置$\theta_w$=$\theta_b$=0且$\theta_r$=1时，算法会优先选择具有最高可靠性的计算单元进行任务分配，同时确保所有任务在截止时间前完成调度，这种配置特别适用于对系统稳定性要求极高的关键任务场景。
+
+借鉴文献\parencite{Liu2020FAHPSat}中卫星碎片风险评估方法，本研究采用模糊层次分析法(FAHP)进行多维度决策优化。该方法通过构建专业模糊判断矩阵，邀请领域专家对任务能耗、完成时间和可靠性等关键指标进行系统的两两比较评估。在完成模糊一致性检验后，通过模糊合成运算综合集成各因素的权重值，最终获得科学合理的参数配置方案。这种基于FAHP的决策方法不仅能有效处理专家判断中的不确定性，还能在多个相互制约的性能指标间找到最优平衡点，为复杂环境下的任务调度提供理论依据和实践指导\cite{Zhang2000FAHP}。
+
+以下面的模糊评估矩阵为例：
+\begin{equation}
+\begin{aligned}
+    R_{3\times3} = [R_{ij}] &= [R_{ww}, R_{wb}, R_{wr}; R_{bw}, R_{bb}, R_{br}; R_{rw}, R_{rb}, R_{rr}] \\
+    &= [0.5, 0.7, 0.9; \\
+    &\quad\ 0.3, 0.5, 0.6; \\
+    &\quad\ 0.1, 0.4, 0.5]
+\end{aligned}
+    \label{eq:3-55}
+\end{equation}
+
+$R_{ij}$表示$i$因素对于$j$的影响权重对比评估，其中$R_{ij} + R_{ji} = 1$。
+
+然后求解矩阵算子的权重\cite{Zhang2000FAHP}：
+\begin{equation}
+    W_i = \frac{\displaystyle\sum_{i,j=1}^{3} r_{ij} + 1.5 - 1}{3 \times (3-1)} = \frac{\displaystyle\sum_{i,j=1}^{3} r_{ij} + 0.5}{6}
+    \label{eq:3-56}
+\end{equation}
+
+按照FAHP特征矩阵校验通过后，可得$\theta_w$、$\theta_b$、$\theta_r$分别为0.43，0.32，0.25。
+
+针对参数$\theta_w$、$\theta_b$、$\theta_r$的影响进行仿真，$\theta_w$、$\theta_b$、$\theta_r$在$[0,1]$之间按照步长0.1遍历。由于$\theta_w$、$\theta_b$、$\theta_r$存在总和为1的制约关系，仿真结果仅针对其中两个参数变化时对任务调度第三个维度的影响进行展示，如图\ref{fig:3.13}--图\ref{fig:3.15}所示：
+
+%\newpage
+%\noindent
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth, height=8cm]{figures_new/method_3/figure3.13.pdf}
+    \caption{$\theta_w$、$\theta_b$对RC的影响}
+    \label{fig:3.13}
+\end{figure}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth, height=8cm]{figures_new/method_3/figure3.14.pdf}
+    \caption{$\theta_w$、$\theta_r$对PC的影响}
+    \label{fig:3.14}
+\end{figure}
+\newpage
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth, height=8cm]{figures_new/method_3/figure3.15.pdf}
+    \caption{$\theta_b$、$\theta_r$对TC的影响}
+    \label{fig:3.15}
+\end{figure}
+
+从仿真结果中可以看出，$\theta_w$越大，任务完成花费的时间越小，但功耗增加、可靠度降低；由于星载计算单元的功耗通常和性能平方成正比，和可靠性成反比，因此$\theta_b$、$\theta_r$越大，任务完成时间越长，功耗相应减少、可靠性增加。针对可靠性要求较低的载荷任务，可设置$\theta_w$、$\theta_b$、$\theta_r$为[0.3, 0.7, 0]，针对具有可靠性、功耗和完成时间约束的平台任务，可以选择[0.2, 0.6, 0.2]作为配置参数，可以获得较好的可靠性收益。
+
+\subsubsection{帕累托前沿双阶段进化优化容错调度}
+
+综合匹配单调速率容错算法虽然考虑了可靠性和功耗等因素，但仍存在以下待优化的空间：
+
+1）由于采用了层次模糊的算法，针对最大完成时间、功耗消耗和可靠度代价多维优化目标只能获取相对较优值，不能获取全局最优调度结果，可能存在仅部分指标最优而其他指标都比较差的解；
+
+2）调度时基于优先级排序后的任务序列，按照任务首次选用的策略，一次只能调度一个任务，针对这个待调度任务进行综合评价，无法针对周期相同的任务同时进行调度，无法获得周期相同任务的全局最优解。针对$\mathit{NP}$个计算单元和$\mathit{NT}$个被调度任务，综合匹配容错算法针对每个待调度任务进行计算单元的遍历，计算复杂度为$O(\mathit{NP})$。如果针对所有待调度任务和计算单元进行全局匹配，计算复杂度将升为$O(\mathit{NT}^2 + \mathit{NT} \times \mathit{NP} + \mathit{NT} logNT +\mathit{NP}log\mathit{NP})$，在计算单元数量较多时（例如大于1000）将带来较大的计算代价。由于负责调度的管理计算单元通常要求较高的可靠性，其计算能力通常不高，要求调度算法尽可能化简调度复杂度，因此无法针对所有待调度任务进行全局最优的遍历性调度。
+
+为此，本文在综合匹配容错算法基础上，探讨了一种基于帕累托前沿的双阶段进化优化容错调度算法（PTEOFS，Pareto-front Two-stage Evolutionary Optimization for Fault-tolerant Scheduling）的新思路，引入帕累托前沿和进化机制，解决多目标权衡（时间、可靠性、功耗）的冲突，在全局范围内搜索多目标最优解，以获得任务计算时间、任务运行可靠度和消耗功耗的更优结果。主要思路包括：
+
+（1）该算法针对多优化目标的难题，基于帕累托前沿与分层模糊算法相结合的思路，对寻优过程进行优化。
+
+由于任务调度需要面向时间代价$TC$、功耗代价$PC$和可靠性代价$RC$进行多目标寻优，其中功耗和时间等呈现反向趋势，难以获得最优解。本文在综合匹配容错算法基础上，首先基于分层模糊算法的研究基础，针对种群进行帕累托非劣解寻找，确定非前沿面。
+
+\textbf{定义1（支配关系）：}解$A(TC_A, PC_A, RC_A)$支配解$B(TC_B, PC_B, RC_B)$，当且仅当：
+$TC_A \leq TC_B \cup PC_A \leq PC_B \cup RC_A \leq RC_B$且至少有一个严格不等式成立。否则称解
+$A(TC_A, PC_A, RC_A)$非支配解$B(TC_B, PC_B, RC_B)$
+
+\textbf{定义2（帕累托最优解）：}如果一个解不被任何其他解支配，则该解为帕累托最优解。
+
+每次种群形成后，首先进行帕累托支配解寻找，仅保留支配解作为精英种群保留至下一代，减少计算时间。
+
+（2）该算法针对多待调度任务和多计算单元优化匹配的问题，基于智能算法寻找较优解，同时大幅降低计算开销。
+
+在综合匹配容错算法的框架下，对逐个任务在计算单元遍历的过程优化为针对相同周期所有任务进行智能寻优的过程。在智能算法中，由于基因进化算法运算简单，仅具有交叉、变异的逻辑操作，适合在管理计算单元中采用FPGA实现，可以大幅减轻管理计算单元运行智能算法的压力，因此本文采用基因进化算法为基础，并针对容错综合调度的场景进行优化以适应星载容错实时调度的场景和约束。
+
+假设同周期待调度任务$NT$个被调度任务和$NP$个计算单元，设置种群数量为$VC \times NT$，循环迭代次数为$ger$，则采用进化优化算法的计算复杂度为$O(ger \times VC \times NT^2(NT + VC))$。在计算单元较多时，例如在$NP=10$和$NT=1000$时，PTEOFS算法复杂度更低，在计算单元数量较少时，该算法复杂度较高，在任务量较
+多时，可以通过设置$ger$小于$NP$和$VC<1$减小算法复杂度。随着未来管理计算单元性能提升，PTEOFS是一个可行的更优解。
+
+PTEOFS算法主要包括初始化种群、种群进化优化帕累托寻优、循环终止判断三个过程，详细描述如下：
+
+（1）步骤一：基于CMRMFT先验知识的初始化种群
+
+设置种群为$\mathbf{GE}_i = [GE_{ij}]$，$i \in \mathbf{N}[1, VC \times NT]$，$j \in \mathbf{N}[1, NT]$，$GE_{ij} \in [1, NP]$。$GE_{ij}$表示待调度任务$\tau_j$的被分配的计算单元编号。
+
+其中，$\mathbf{GE}_1$为CMRMFT算法的计算结果，用于引入CMRMFT计算的先验知识，将CMRMFT分配结果作为一个例子加入初始化种群，加快PTEOFS算法收敛速度。
+
+接下来针对种群有效性进行检查，包括主副隔离有效性和完成时间有效性检查。
+
+主副隔离有效性检查：检查相同任务的主副版本是否本分配在相同计算单元上，如果相同则针对副版本任务随机+1或者-1，使其不同；
+
+完成时间有效性检查：根据每个种群个体$GE_{ij}$，可计算出每个计算单元被分配的任务，针对每个任务计算其最坏完成时间是否满足截止期限$WCET_{j,GE_{ij}} \leq D_j$。如果均能满足，则任务可调度，种群个体健康；如果存在不满足的情况，则该个体不满足调度约束，重新随机生成该个体，直至满足要求为止。
+
+初始化完成后转入步骤二。
+
+（2）步骤二：种群进化优化寻优
+
+本文借鉴遗传进化思想，设计基因集群进行遗传进化，针对每代结果进行帕累托前沿中搜索最优解。
+
+设置邻域交叉概率为$pc$，邻域变异概率为$pm$，设置种群最大迭代次数为$ger$。
+
+针对$\mathbf{GE}_i = [GE_{ij}]$，首先计算其适应度函数并寻找最优解$\mathbf{GE}_B$，适应度函数采用
+层次模糊综合评价函数：
+\begin{equation}
+    f_i = \sum_{j \in [1,NT]} (\theta_r R_{j,GE_{ij}} + \theta_w Q_{j,GE_{ij}} + \theta_b B_{j,GE_{ij}})
+    \label{eq:3-57}
+\end{equation}
+
+$\mathbf{GE}_i'$为针对$\mathbf{GE}_i$进行基因交叉处理后的子代基因，设置$d = \text{randi}(NT)$，则：
+\begin{equation}
+    \mathbf{GE}_i' =
+    \begin{cases}
+        \mathbf{G}_i[1:d] \cup \mathbf{DS}[d+1:NT], & i \bmod 2 = 0, rand > pc \\
+        \mathbf{DS}[1:d] \cup \mathbf{G}_i[d+1:NT], & i \bmod 2 = 1, rand > pc \\
+        \mathbf{G}_i[1:d], & rand \leq pc
+    \end{cases}
+    \label{eq:3-58}
+\end{equation}
+
+$\mathbf{DS}$为随机选择的种群个体，对满足邻域变异的个体，邻域变异操作如下：
+\begin{equation}
+\begin{aligned}
+    \mathbf{GE}_i\text{"}[d] &= \mathbf{GE}_i[NT - d + 1] \\
+    \mathbf{GE}_i\text{"}[NT - d + 1] &= \mathbf{GE}_i\text{"}[d]
+\end{aligned}
+    \label{eq:3-59}
+\end{equation}
+
+然后在此基础上寻找种群的非支配解，得到下一代种群集合。
+
+获得下一代种群后需要对种群有效性进行检查，主副隔离有效性与上文相同，完成时间有效性检查增加分配调整策略：如果计算单元不能满足完成时间有效性检查，则随机选取其被分配的任务将其分配到其他随机计算单元上再次检查。
+
+之后在进化结果的帕累托前沿搜索，如果存在帕累托最优解则采用帕累托最优解，如果没有则结合模糊层次分析法选择综合代价$MC = \theta_w \times TC + \theta_r \times RC + \theta_b \times PC$最小的结果作为最优解。
+
+（3）循环终止判断
+
+判断迭代循环次数是否达到$ger$或判断是否多次循环迭代次数一致。由于该调度中通常很小，因此不判断后者，仅判断迭代循环次数是否达到$ger$即可。
+
+\textbf{定理3.2} 在PTEOFS算法中，如果帕累托前沿存在，且迭代次数$T$足够大，则算法以概率1趋近帕累托最优解。
+
+\textbf{证明：}
+
+初始种群（步骤一）是随机生成的，且种群大小固定。由于随机性，初始种群有正概率包含帕累托最优解。即使初始种群不包含帕累托最优解，通过交叉和变异操作（交叉概率$pc$=0.7，变异概率$pm$=0.3），算法也能生成新解，从而探索解空间的不同区域。
+
+交叉操作（邻域交叉）通过组合父代基因产生子代，变异操作（邻域变异）通过随机扰动引入多样性，这两种操作都有正概率生成帕累托最优解。
+
+令$S$表示所有可行解的集合（满足主副隔离和完成时间约束），并假设$S$是有限的（由于计算单元和任务数量有限，该假设合理）。
+
+令$P^*\subseteq S$表示帕累托前沿。
+
+算法在每代维护一个种群$P_t$（其中$t$为迭代次数，$t=0,1,\ldots,T$）。
+
+由于初始种群$P_0$随机生成，有正概率包含帕累托最优解，即$\Pr(P_0 \cap P^* \neq \varnothing) > 0$。
+
+如果$P_0$不包含帕累托最优解，在进化过程中，通过交叉和变异，有正概率在后续迭代中生成帕累托最优解，这是由于：
+
+交叉操作可以将两个非支配解的基因组合，可能生成更优的解。
+
+变异操作可以随机跳转到解空间的其他点，可能直接生成帕累托最优解。
+
+一旦一个帕累托最优解被生成，它就不会被任何其他解支配（根据定义2），因此会被保留在非支配解集$\beta$中，并通过精英保留传递到下一代。
+
+随着迭代次数$T$增加，算法访问整个解空间的概率趋于1。让$\Pr_t$表示在迭代$t$时种群中包含至少一个帕累托最优解的概率。由于进化操作的随机性和精英保留，有$\Pr_t \leq \Pr_{t+1}$，且当$T \to \infty$时，$\Pr_T \to 1$。
+
+因此，对于任意小正数$\delta > 0$，存在$T_0$使得当$T > T_0$时，$\Pr_T > 1-\delta$。
+
+因此，基于以上分析，PTEOFS算法在迭代次数$T$足够大时，以概率1趋近帕累托最优解。
+
+\textbf{证毕}。
+
+采用第（2）节的模型，分别按照上文的MBOS、CMRMFT和PTEOFS调度算法进行调度。其中考虑到星载计算单元性能较低的特点，为降低管理计算单元调度计算的运行时间，设置种群大小为20，循环迭代次数为20。PTEOFS调度甘特图显示结果如图\ref{fig:3.16}所示，其计算单元时间、可靠性代价和功耗代价对比如表3.8所示。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures//method3/PTEOFS调度第一个超周期调度甘特图.png}
+    \caption{PTEOFS调度第一个超周期调度甘特图}
+    \label{fig:3.16}
+\end{figure}
+
+MBOS、CMRMFT和PTEOFS调度该任务占用的计算单元时间、可靠性代价和功耗代价结果如表\ref{3.12}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{PTEOFS与CMRMFT和MBOS调度方案代价对比}
+\label{3.12}
+\begin{tabular}{|C{2.52cm}|C{3cm}|C{1cm}|C{1cm}|C{1cm}|C{1cm}|}
+\hline
+\textbf{调度方案} & \textbf{占用计算单元数量} & \textbf{TC} & \textbf{RC} & \textbf{PC} & \textbf{MC} \\
+\hline
+MBOS调度   & 4 & 79 & 21.16 & 78.49 & 89.52 \\
+\hline
+WFHFT调度  & 4 & 50 & 10.26 & 50.75 & 50.83 \\
+\hline
+CMRMFT调度 & 5 & 47 & 10.75 & 48.95 & 48.95 \\
+\hline
+PTEOFS调度 & 7 & 47 & 5.37  & 46.97 & 38.94 \\
+\hline
+\end{tabular}
+\end{table}
+
+表\ref{3.12}的仿真对比可知，CMRMFT采用首次适应策略相对MBOS具有较大优势，但只能获得局部最优解。PTEOFS引入帕累托前沿与遗传进化机制，在全局范围内搜索多目标最优解综合代价较CMRMFT降低20\%。由于PTEOFS为了获得更优的综合代价，利用了更多的计算资源（即资源充裕情况下的全局优化），本次仿真设置计算资源为9个，因此PTEOFS结果显示占用计算资源较多，但是由于其占用机时TC较短，可以节省较多的计算时间且获得较好的可靠性和功耗评价，此时可以利用剩余时间调度星载最大努力任务，并不会造成资源浪费。如果使用时针对计算单元数量进行约束，可以在已有的计算资源不大幅增加的基础上，获得较平衡的计算单元时间、可靠性代价和功耗代价，适用于星载多目标约束且计算资源受限的实时任务调度环境。
+
+
+\subsection{调度结果完备性检查}
+
+管理计算单元在一次静态调度结束后，将开展调度结果的分析，主要包括冗余计算资源配置和系统调度结果的动态监控两个方面。
+
+\subsubsection{计算资源动态配置}
+
+现有星载任务的容错设计中，仅有拜占庭容错调度可容忍f重任意故障，其他任务通常仅考虑计算单元出现单重故障的模式。但随着分布式计算单元数量的增加，有可能同时发生多重故障，因此仅考虑单重故障容忍的调度存在任务长期失效的风险。需要考虑分布式计算单元e\%故障概率下可恢复正常的可能性。
+
+以某星载混合计算系统（NP个计算单元）为例，要求系统可容忍25\%的计算单元故障。即ceil（NP/4）个计算单元长期故障时，系统任务仍可通过任务迁移恢复至正常运行状态。
+
+针对上述要求，通常有以下两种设计：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 将计算资源冗余配置25\%，其中冗余设计的计算资源不分配任务，仅当工作的计算单元故障后，将故障的计算单元任务分配至冗余计算资源。但是该设计存在一定的资源浪费，由于调度后不是所有计算单元处于100\%运行中，针对非100\%运行的计算资源强行备份会造成资源浪费；
+    \item 将所有任务按照拜占庭容错策略，冗余备份3f个被动版本，可容忍任意f重故障。该容错策略在计算单元较多时，会造成较大浪费。
+\end{enumerate}
+
+因此，本文采用下述策略进行冗余计算单元配置：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 按照WFHFT算法中的计算资源降序排列方法将计算资源降序排列；
+    \item 将前ceil（NP/4）个计算资源分配的任务提取出来，与其他任务重新列入待调度任务序列，在剩下的NP-ceil（NP/4）计算单元中分配，检查其可分配性。如果任务集合可分配则退出；如果不可分配则转3）；
+    \item 从计算资源库中增加1个计算单元配置后转1）。
+\end{enumerate}
+
+完成冗余计算单元配置后，其余计算单元可断电处理，节省非工作的资源消耗并可对计算资源实现总剂量退火。
+
+\subsubsection{系统调度结果动态监控}
+
+管理计算单元在完成一次静态调度后，系统按照静态调度产生的时间表开始工作。在地面系统中可认为静态调度已结束，但在星载系统中，受到辐射、在轨注入任务和可靠性降低的影响，需要在调度结果分析中针对系统状态进行监控：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 由于计算单元受到辐射影响，可能出现短期故障或者长期故障；如果在一个超周期调度内，某计算单元出现软故障，则按照主副版本调度容错策略通过副版本执行保证任务可靠运行；如果ceil（NP/4）个计算单元出现长期故障，管理计算单元将通过健康状态信息获取故障状态，为防止故障累积，需要更新计算资源，重新开始调度，重新调度时，采用计算资源动态配置的冗余计算资源，此时不再考虑计算单元的可靠性匹配策略，仅考虑任务分配的实时性；
+    \item 如果出现在轨注入的新增任务，则需要将新增任务插入待调度队列，重新开始调度；
+    \item 计算单元的可靠性随时间流逝不断降低，虽然降低速度很缓慢，通常低于$1.5e^{-6}$/s的量级，但是如果考虑到长期运行需求，需要管理计算单元按照主副版本容错计算公式评估主版本任务可靠性是否满足任务要求，如果由于计算单元可靠性降低导致主副版本任务可靠性不满足任务要求，则需要更新计算单元集合，剔除可靠性低且工作时间过长的计算单元，重新开展调度工作。
+\end{enumerate}
+
+
+\subsection{计算单元内部异构资源调度算法}
+
+经过静态实时调度算法分配后，计算单元$P_k$获得本地需要处理的任务列表，包括优先级和主动被动执行属性等。
+
+由于其内部也具有异构计算的特点，具有差异化的定点算力、浮点算力、智能算力和通信能力，针对有不同计算需求的任务，需要将任务$\tau_i$按照算力进行分段拆分工作，以适配于计算单元内部的异构计算资源。
+
+在计算单元中，由操作系统维护一个全局共享的调度时间表，以静态调度表的形式载入系统进行调度（静态调度表的时间长度为超周期长度）。其中一个超周期内所有任务实例的分段按照静态调度表被严格划分在指定的计算单元以及指定时间区间中执行。
+
+时间区间按照星载时间当量划分时间片，对任务进行调度。其中由于任务采用分片设计，将任务状态设计为挂起、执行和就绪三个状态，关系表示如图\ref{fig:3.17}所示。对于单个任务实例中的第一个分段片来说，它到达时可直接进入就绪状态。但对于非第一序列的分片，在到达前其前一序列的分片已完成执行，并将任务插入阻塞队列，因此其到达时应为挂起状态，激活转为就绪状态才能开始执行。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures//method3/任务状态转换图.pdf}
+    \caption{任务状态转化图}
+    \label{fig:3.17}
+\end{figure}
+%\newpage
+不同任务分片到达时请求自旋锁，确保了任务并发执行下对就绪队列的原子性操作。获取自旋锁后，设置下一分片的到达时间，并根据当前任务分片的序列判断该任务当前是否处于阻塞状态。入队完成后，释放自旋锁并触发调度。任务完成服务流程如图\ref{fig:3.18}所示。
+\newpage
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures//method3/任务执行过程.pdf}
+    \caption{任务执行过程}
+    \label{fig:3.18}
+\end{figure}
+

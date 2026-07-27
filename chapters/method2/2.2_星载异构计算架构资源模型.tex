@@ -1,0 +1,187 @@
+\section{星载异构计算架构资源模型}
+
+在星载异构计算架构资源模型方面，面向星载资源受限的异构计算资源进行虚拟化模型研究，将计算实体资源，计算及网络等予以抽象和形式化，主要包括计算类型、算力性能、通信性能、可靠性属性、能耗等方面因素，为调度算法提供资源模型。
+
+将分布式计算资源抽象为 $NP \geq 1$ 个计算单元$PU = \{P_1, \cdots, P_{NP}\}$，分别从计算能力、通信能力、可靠性和功耗四个方面开展建模。
+
+\subsection{计算单元计算能力建模}
+
+星载异构计算架构是指将不同类型的处理器集成在一起协同工作。任务在不同架构的处理器上的执行速率与任务类型高度相关，异构系统的核心优势在于能够利用不同体系结构的处理器的特性。例如DSP执行数字信号处理任务具有很高的效率，而FPGA在对图形图像任务处理时具有得天独厚的优势。为了提高处理器平台的执行效率并降低功耗，异构多核处理器正逐步成为主流架构。协处理器可以为其提供辅助的并行计算能力，解决CPU的运行能力限制。在此基础上，操作系统运行于硬件上，对整个系统实施的高性能计算进行资源管理和资源调度。
+
+星载计算单元主要使用的处理器类型包括CPU、DSP、AI（GPU/NPU/FPGA）等，面向通用计算、浮点计算和智能计算不同需求：
+
+1）逻辑控制类CPU：主要完成定点计算和通用计算功能，主要考核指标包括处理能力、存储能力、功耗等指标，国内主流宇航CPU性能如表\ref{表2.1}所示\cite{Tie2020SparcCPU,Jiang2021S698SoC}：
+
+\begin{table}[htbp]
+\centering
+\caption{国内主要宇航级处理器(CPU)的性能数据}
+\label{表2.1}
+\begin{tabular}{|p{0.8cm}|p{2.3cm}|p{2.3cm}|p{2.3cm}|p{2.3cm}|p{2.3cm}|}
+\hline
+CPU & BM3883 & D2000 & SoC2018 & LCSOC3233 & S698 \\
+\hline
+厂家 & 772所 & 飞腾 & 502所 & 771所 & 欧比特 \\
+\hline
+主频 & 1GHz & 1.8GHz & 400MHz & 100MHz & 600MHz \\
+\hline
+处理能力 & 16GIPS\allowbreak  32GFLOPS & 57.6GIPS\allowbreak  57.6GFLOPS & 1350MIPS\allowbreak 750MFLOPS & 86MIPS\allowbreak  23MFLOPS & 2100MIPS\allowbreak  900MFLOPS \\
+\hline
+内存 & DDR3/DDR4 & DDR3/DDR4 & SRAM/SDRAM & SRAM/SDRAM & DDR2 \\
+\hline
+功耗 & 10W & 20W & 1W & 1W & 1W \\
+\hline
+\multicolumn{6}{l}{\small *注：引用文献未包括的数据来自于星载计算机实测。} \\
+\end{tabular}
+\end{table}
+
+2）数值计算类DSP：主要完成专用浮点计算功能，主要考核指标包括处理能力、存储能力、功耗等指标，国内主流宇航DSP性能如\ref{表2.2}所示\cite{Qingyi2025VPX315,Taisu2024CTCOFT6678}：
+
+\begin{table}[htbp]
+\centering
+\caption{国内主要宇航级DSP处理器的性能数据}
+\label{表2.2}
+\begin{tabular}{|p{2cm}|p{3cm}|p{3cm}|p{3cm}|}
+\hline
+规格 & FT-6701 & FT-6701V400 & FT-6678 \\
+\hline
+厂家 & 银河飞腾 & 银河飞腾 & 银河飞腾 \\
+\hline
+处理器 & FT-C6701V & FT-C6701V/400 & FT-M6678 \\
+\hline
+算力 & 960MFLOPS & 2400MFLOPS & 16GFLOPS（8核）\\
+\hline
+存储容量 & 128Mb & 128Mb & 2GB \\
+\hline
+功耗 & 1.5W & 1.5W & 8W \\
+\hline
+\multicolumn{4}{l}{\small *注：引用文献未包括的数据来自于星载计算机实测。} \\
+\end{tabular}
+\end{table}
+
+
+3）智能算法类AI处理器：主要包括NPU、GPU等，部分FPGA也通过实现神经网络专用算法提供AI计算能力，主要考核指标包括智能算力、存储能力、功耗等指标，国内外主流AI处理器指标如表\ref{表2.3}所示\cite{NVIDIA2023Jetson,Huawei2023Atlas200,Hangyuwei2024Yulong810A}：
+
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+
+\begin{table}[htbp]
+\centering
+\caption{主要智能处理器(AI)的性能数据}
+\label{表2.3}
+\begin{tabular}{|C{1cm}|C{2.3cm}|C{2.3cm}|C{2.3cm}|C{2.3cm}|C{2.5cm}|}
+\hline
+规格 & Jetson AGX & CZ120 & Atlas 200 & Yulong810A & FT-M7004V \\
+\hline
+厂家 & NVIDIA & 寒武纪 & 华为 & 欧比特 & 飞腾 \\
+\hline
+处理器 & ARM+GPU & ARM+NPU & ARM+NPU & ARM+SPARC\allowbreak+AI & ARM+DSP \\
+\hline
+算力 & 32TOPS@INT8 & 12TOPS@INT8 & 22TOPS@INT8 / 11TFLOPS\allowbreak@FP16 & 12TOPS@INT8 / 64GFLOPS & 528GFLOPS\allowbreak@1GHz / 200GMAC/s\allowbreak@1GHz \\
+\hline
+存储容量 & 16GB & 8/16GB & 4/8GB & 3GB & 可配置 \\
+\hline
+功耗 & 30W & 常态15W，瞬时20W & 常态5W，瞬时14W & 5{\textasciitilde}12W & 25W \\
+\hline
+\multicolumn{6}{l}{\small *注：引用文献未包括的数据来自于星载计算机实测。} \\
+\end{tabular}
+\end{table}
+
+综上，将计算单元的算力性能划分为定点计算能力、浮点计算能力和智能计算能力三个方面。星上计算单元的资源主要包括：各类以CPU为主的控制类单元，主要执行控制计算；各类以DSP为主的计算类单元，主要执行矩阵运算和浮点计算；各类以GPU、NPU或FPGA为主的智能类计算单元，主要执行神经网络计算。数学模型设置如下：
+
+每个计算单元包含CPU、DSP、AI中的一类或多类处理单元；
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item $p_k^C$ $p_k^D$ $p_k^F$ 分别表示计算单元 $P_k$ 中的 CPU、DSP、AI 处理单元，
+    $N(p_k^C)$ $N(p_k^D)$ $N(p_k^F)$ 分别表示相应处理单元的处理核数。其中
+    $N(p_k^C) \geq 0$，$N(p_k^D) \geq 0$，$N(p_k^F) \geq 0$，且 $N(p_k^C) + N(p_k^D) + N(p_k^F) \geq 1$；
+
+    \item $O_k^C$ 为 $P_k$ 中的定点总计算能力，主要性能来自于 CPU 处理器，单位为 MIPS
+    （Million Instructions Per Second）；
+
+    \item $O_k^D$ 为 $P_k$ 中的浮点总计算能力，主要性能来自于 DSP 处理器，单位为 MFLOPS
+    （Million FLoat Operations Per Second）；
+
+    \item $O_k^F$ 为 $P_k$ 中的智能总算计能力，主要性能来自于 FPGA、GPU、NPU 等，单位
+    为 TOPS（Trillion Operations Per Second）。
+\end{enumerate}
+
+\subsection{计算单元通信能力建模}
+
+星载计算单元之间通过星间组网星主干网、非主干网和星内总线/网络互联，其中星间组网受到星间卫星姿态轨道调整的影响，与地面相比存在高延时和网络易断的特点，网络传输延迟是星载计算模型必须考虑的重要内容之一。
+
+设置 $C_k$ 为计算单元 $P_k$ 的通信能力，单位为 Kbps（Kilo bits per second）；
+
+计算单元 $P_k$ 与管理计算单元之间路由表为：$RD_k = [r_1, r_2, \ldots r_{n_c}]$，$nc$ 为 $P_k$ 与管理计算单元之间链路中转的最小可行路径的最大数目，由路由表实现和存储。
+
+$r_i = [NS_i, c_i, t_{di}]$ 为链路中转性能描述，其中：
+
+$NS_i$ 为 $P_k$ 与管理单元之间链路中转的节点号，包括组网星和非组网星编号；
+
+$c_i$ 为中转节点的通信能力，单位为 Kbps；
+
+$t_{di}$ 为中转节点的延时，单位为毫秒（ms）。
+
+\subsection{计算单元可靠性建模}
+
+星载计算单元和地面计算机存在的重要区别之一在于：星上计算单元存在受到空间辐射等环境影响导致的故障概率并且缺少可维修性。考虑到计算单元元器件等级本身的抗辐照能力和防单粒子翻转水平设置的可靠度，随着时间增长呈现下降趋势，因此星上计算单元的可靠性是模型需要考虑的重要指标。
+
+计算单元的可靠性指系统中任务无故障运行的概率。分布式功能中任务发生故障的概率服从泊松分布（Poisson Distribution）。假定事件以某一恒定速率$\lambda$到达且事件是相互独立的，在时间段$[0,t]$内，计算单元$P_k$出现$\gamma$（$\gamma \geq 0$）个事件概率为\cite{Yang2009ReliabilitySpace}：
+\begin{equation}
+    Error(t) = \frac{e^{-\lambda_k t}(\lambda_k t)^{\gamma}}{\gamma !}
+    \label{eq:2-1}
+\end{equation}
+
+若$\gamma=0$，即在时间段$[0,t]$内事件没有发生，可得事件没有发生故障的概率表示为：
+\begin{equation}
+    NError(t) = e^{-\lambda_k t}
+    \label{eq:2-2}
+\end{equation}
+
+因此，设置计算单元可靠度为$R_k$，其中$R_k = e^{-\lambda_k t_k}$，$t_k$表示计算单元的累积工作时间（单位为小时），用于评估计算单元的可靠性。
+
+除此之外，计算单元还可能存在受到宇宙辐射的单粒子翻转影响导致的单粒子错误\cite{Zhou2025SEEHardware}，主要包括：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 单粒子翻转（SEU，Single Event Upset）错误。传统的计算单元通过抗辐射加固工艺、EDAC和TMR处理单粒子导致的单错。而部分基于低成本商业器件设计的计算单元虽然具有较高性能，但面对单粒子时寄存器和存储器容易被打翻导致单位甚至多位翻转，可能引发功能错误、处理器跑飞或者重启，从而无法按时完成任务。
+
+    \item 单粒子锁定错误（SEL，Single Event Latchup）。受到高能宇宙射线影响，部分低等级器件组成的计算单元会产生锁定，从而导致电流增大，引发系统重启甚至永久故障。
+\end{enumerate}
+
+单粒子为随机现象，与计算单元可靠性需独立考虑。
+
+针对单粒子效应，设置其导致的故障率为$\zeta_k$，考虑到单粒子对星载计算单元的影响，补充无修复能力的星载计算单元运行的可靠度为$R_k$，其中$R_k = e^{-(\lambda_k+\zeta_k)t_k}$。
+
+针对具有修复能力的星载计算单元，若其任务可恢复，从上一个检测恢复点到现
+在运行时间为$t_{km}$，则其运行的可靠度为$R_k = e^{-(\lambda_k t_k + \zeta_k t_{km})}$，则汇总可靠度计算公式为：
+\begin{equation}
+    R_k =
+    \begin{cases}
+        e^{-(\lambda_k t_k + \zeta_k t_{km})}, & repairable \\
+        e^{-(\lambda_k + \zeta_k) t_k}, & irrepairable
+    \end{cases}
+    \label{eq:2-3}
+\end{equation}
+
+\subsection{计算单元功率建模}
+
+由于星上存在资源受限的特点，在开展任务调度时需要考虑资源利用的有效性，因此在模型中引入计算单元的功率，按照瓦（W）为标准进行评估：
+
+设置$\omega_k$、$\varpi_k$分别为计算单元中对应处理器和最小系统的工作功率（执行任务时
+的功耗）和空闲功率（Idle 状态功耗），单位为W。
+
+\subsection{星载异构计算单元模型}
+
+综上，则星载综合计算系统的计算模型描述如下：
+
+$PU = \{P_1, \cdots, P_m\}$
+
+其中，$p_i = [O_i^C, O_i^D, O_i^F, C_i, R_i, \omega_i, \varpi_i, cn_i]$。
+
+其中，$m$为计算单元最大个数，$cn_i$为本计算单元编号，$i \in N[1,m]$。
+
+在此基础上，设置星载综合计算单元典型计算单元模型如下，表示星载计算系统的平均能力，用于后续任务调度评估，设置为：
+\begin{equation}
+    p_e = [O_e^C, O_e^D, O_e^F, C_e, R_e, \omega_e, \varpi_e, 0]
+    \label{eq:2-4}
+\end{equation}
+
+其中，下标$e$代表平均值。

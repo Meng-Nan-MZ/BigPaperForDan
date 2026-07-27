@@ -1,0 +1,1698 @@
+\section{星载动态智能实时调度算法}
+
+\subsection{星载DAG任务精确轻量化容错和多DAG优先级设置}
+
+根据第二章星载非周期软实时最大努力任务建模，某个星载最大努力任务集合可以通过DAG模型表示为：$\tau_{us} = [\tau_{usi}^j],\ i \in [1,\mathit{NT}^j]$。
+
+$\mathit{NT}^j$为最大努力任务$\tau_{us}^j$子任务数量；$j$为非周期软实时最大努力任务的任务编号，其详细定义见2.3.4节。
+
+下文简称星载非周期软实时最大努力任务为星载DAG任务。
+
+约定最大努力任务采用计算单元空闲时间执行，正常运行期间无更高优先级任务插入。
+
+设$MAP_i^j = k$，则表示DAG子任务$\tau_{usi}^j$分配到计算单元$p_k$上。
+
+地面计算机的可靠度按照电子产品可靠性计算，设$p_k$的失效率（Failure Rate）为$\lambda_{k}$；
+
+则运行在计算单元$p_k$上的子任务$\tau_{usi}^j$最坏运行时间为$W_{ik}^{j}$，根据可靠度计算公式可知，$p_k$的可靠性指数（Reliability Index）为：
+\begin{equation}
+    R(\tau_{usi}^j)=e^{-\lambda_k\times W_{ik}^j}
+    \label{eq:4-1}
+\end{equation}
+由于$\lambda_{k}W_{ik}^{j}$通常很小，星载计算机的$\lambda_{k}$通常为$10^{-6}$--$10^{-9}$量级\cite{Yang2009ReliabilitySpace}，则$p_k$的可靠性指数可以近似成$R(\tau_{usi}^j)=1-\lambda_kW_{ik}^j$。
+
+但是可靠度下降通常不是星载计算单元出现故障的主要原因。空间辐射是造成星载计算单元异常或故障的重要原因之一，根据文献\parencite{Bedingfield1996SpaceEnv}，40\%左右的故障源自太空辐射，极少来自计算单元本身可靠性下降。其中星载计算单元最主要的故障原因之一是单粒子效应\cite{Zhou2025SEEHardware}（SEE，Single Event Effect），即由于受到宇宙单粒子干扰引发的计算单元软故障，通常包括程序无法运行或者复位等。针对单粒子效应，设置其导致的故障率为$\zeta_k$，其和计算单元处理器芯片工艺、逻辑门规模和供电电压强相关，芯片工艺尺寸越小主频越高但同时$\zeta_k$也大幅提升。根据单粒子试验的数据，7nm工艺的1GHz主频的GPU或者DSP功能中断率可达到2次/天.器件，而65nm工艺上的200MHz处理器功能中断率通常达到$10^{-5}$次/天.器件，130nm工艺的25MHz处理器功能中断率约为$10^{-7}$次/天·器件，对应$\zeta_k$分别为$10^{-1}$量级、$10^{-6}$量级和$10^{-8}$量级。
+
+考虑到单粒子对星载计算单元的影响，补充星载计算单元运行$\tau_{usi}^j$的无故障概率
+为：
+\begin{equation}
+    R_k^i = e^{-\zeta_k \times W_{ik}^j}
+    \label{eq:4-2}
+\end{equation}
+
+对应的故障率为：$(\lambda_k+\zeta_k)\times W_{ik}^j$。由于$\lambda_k$远小于$\zeta_k$，因此近似将计算单元的故障率设置为$\zeta_k\times W_{ik}^j$
+
+接下来针对星载DAG任务的特点更新$W_{ik}^j$。由于星载DAG任务的子任务之间通常具有大量的通信数据迁移，如果分配至路由较远的星载计算单元，可能会受到星间链路的影响产生较多的延时，因此，在传统仅考虑计算性能的基础上，补充了任务之间通信的时间消耗。其中$D_{}^{MAP(k - 1),k}$为考虑星间路由后的时间消耗，计算方法在3.4.2已描述，不再赘述。
+
+因此，$W_{ik}^j$可用以下公式表示：
+\begin{equation}
+    W_{ik}^j = \frac{o_{bei}^{Cj} + \alpha_{D-C} \times o_{bei}^{Dj} + \alpha_{F-C} \times o_{bei}^{Fj}}{O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F} + D^{SCH_{k-1}^j, SCH_k^j}
+    \label{eq:4-3}
+\end{equation}
+
+则任务$\tau_{us}^j$的可靠度为：
+\begin{equation}
+    R^j = \prod_{i=1}^{NT^j} R(i,k)
+    \label{eq:4-4}
+\end{equation}
+
+星载DAG任务可能由于受到单粒子影响等原因导致无法完成运行，需要对其进行容错设计以提升可靠性。
+
+传统的容错设计主要针对任务进行简单复制的方式开展容错，主要包括两种设计思路\cite{Xie2013HeteroAutoDAG}：
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 对星载DAG任务本身进行全面复制，针对每个$\tau_{usi}^j$开展多个副版本设计来容忍可能发生的故障；
+    \item 针对每个子任务进行多重冗余设计，使每个子任务拥有多个副本来容忍可能发生的故障。
+\end{enumerate}
+
+由于星载DAG任务通常具有计算密集和通信密集的特点，对计算和通信消耗较大，受限于星载计算资源有限，如果仅采用盲目副版本复制的设计，将导致较大资源消耗。因此不能简单地对所有任务进行热备份设计来容错。
+
+本文针对星载DAG任务的特点和调度特点，基于复制任务的损耗和收益设计了“轻量化经济复制容错调度算法(Lightweight Economic Replication Fault-Tolerant，LERFT)”。该算法核心思想是通过精准而非盲目的任务副本来平衡可靠性、资源开销和实时性。
+
+设对$\tau_{usi}^j$的可靠性需求为$RM^j$，则目标是最小化地设置热备份容错任务使得DAG的任务可靠性不低于$RM^j$。
+
+在DAG任务调度时，通常倾向于把计算需求大的子任务$\tau_{usi}^j$分配到计算能力高的计算单元中，而计算能力越高，其$\zeta_k$越大，而且$\zeta_k$的变化不是成比例的线性关系，因此子任务消耗时间越长，可靠度越低。因此开展星载DAG任务容错设计，可按照精确量化的贪婪复制策略进行热备份设计，采用可靠度贡献值作为子任务复制的评价依据。
+
+首先开展任务可靠性计算，设$P_h$为最高性能的计算单元，则任务未分配前的预估最低可靠度为所有任务分配在$P_h$上的可靠度：
+\begin{equation}
+    RH^j = \prod_{i=1}^{NT^j} R(i,h)
+    \label{eq:4-5}
+\end{equation}
+
+如果计算所得的DAG任务的可靠度$RH^j$优于任务可靠性需求$RM^j$，则不开展子任务副版本复制工作。如果不满足可靠性需求，则按照提出的经济任务复制算法，精确量化每个子任务需要复制的次数。
+
+由于$\lambda_k$远小于$\zeta_k$，设$\tau _{usi}^j$任务设计副版本任务$\beta _{usi}^j$分别分配到${P_m}$和${P_n}$计算单元上，则$\tau _{usi}^j$子任务进行热备份冗余对整个DAG任务的可靠性贡献值$Greedy(j)$可以化简为：
+\begin{equation}
+Greedy(i) = 1 - (1 - R(i,m)) \times (1 - R(i,n))) - R(i,m)\\
+ \approx {\zeta _m} \times {w_{jm}}
+    \label{eq:4-6}
+\end{equation}
+
+按照在可预见的计算单元可用集合内最高性能的计算单元${P_h}$进行评估，则每次复制任务的可靠性贡献值为：${\zeta _h} \times W_{ih}^j$，与任务运行需要的时间正相关。
+
+LERFT的热备份容错算法步骤如下所示：
+
+\textbf{步骤1：}计算DAG任务的预估可靠度$R{H^j} = \prod\limits_{i = 1}^{N{T^j}} {R(i,h)} $，转步骤2；
+
+\textbf{步骤2：}计算DAG任务可靠度与预估可靠度要求的差$R{M^j} - R{H^j}$，转步骤3；
+
+\textbf{步骤3：}在DAG任务中基于动态规划寻找适宜的复制子任务，使得$RH^{j^*} \leq RM^j$：
+
+1）输入：
+
+$R{M^j} - R{H^j}$为所需的可靠度增益（浮点数），设置$k$作为缩放因子（例如1000000），则所需的缩放可靠度增益将增益需求转换为整数，为：
+\begin{equation}
+    V = ceil(k \times (R{M^j} - R{H^j}))
+    \label{eq:4-7}
+\end{equation}
+
+对于每个子任务，计算其可靠度缩放增益：
+\begin{equation}
+    V_i^j=ceil(k\times(\zeta_h\times W_{ih}^j))
+    \label{eq:4-8}
+\end{equation}
+
+初始化动态规划数组$DP(0,V) = [0,\infty ...,\infty ]$，其中$DP(i+1)$表示达到至少增益 所需的最小时间。
+
+初始化$pre(0,V)=[-1]$和$done(0,V)=[-1]$用于记录$pre(i)$来存储状态$i$的前驱状态，$done(i)$存储从$pre(i)$转移到$i$所使用的任务索引。
+
+2）动态规划伪代码如下所示：
+
+\begin{tcolorbox}[colback=white, colframe=black, boxrule=0.8pt, sharp corners]
+\begin{tabbing}
+\hspace{2em}\=\hspace{2em}\=\hspace{2em}\=\hspace{2em}\=\kill
+\textbf{for} $i = 1 : N$ \\
+\> \textbf{for} $j = V : 0$ \\
+\> \> \textbf{if} $dp[i+1] < \infty$ \\
+\> \> \> $new\_i = \min(i + v_i, V)$ \\
+\> \> \> $new\_time = dp[i] + time_i$ \\
+\> \> \> \textbf{if} $new\_time < dp[new\_i]$ \\
+\> \> \> \> $dp[new\_i] = new\_time$ \\
+\> \> \> \> $pre[new\_i] = i$ \\
+\> \> \> \textbf{end} \\
+\> \> \textbf{end} \\
+\> \textbf{end} \\
+\textbf{end}
+\end{tabbing}
+\end{tcolorbox}
+
+3）可行性判断：
+
+如果$DP(i+1)$为无穷，表示无法通过复制任何子任务组合达到增益$RM^j-RH^j$，算法返回错误。
+
+否则，进行回溯以获取所选任务。
+
+4）回溯所选任务：
+$sel_task=null$；
+
+$i=V$；
+
+$\mathrm{If}i>0\&\&pre(i)\neq-1$；
+
+$done(i)=sel_task$（每个任务只复制一次）。
+
+$i=pre(i)$
+
+$\mathrm{sel~task}$即为复制的子任务列表，$DP(V)$为增加的最小时间。
+
+如果在最高性能的计算单元${P_h}$进行评估的副版本任务可以使得整个DAG任务可靠性满足要求，那么实际该DAG任务在调度时的可靠性也可以满足要求。
+
+\textbf{定理4.1：如果存在一个或者若干子任务，使得复制代价最小且使得可靠性增加不小于$R{M^j} - R{H^j}$，则子任务一定为$sel\_task$。}
+
+\textbf{证明：}
+
+设最优解为$S$，对应的总增益为$G \ge R{M^j} - R{H^j}$，总增加的时间为$T^{*}$。
+
+考虑从$S$中移除任意一个任务$i$，$\mathrm{S'}$得到解，则：
+
+总增益变为$G^{\prime}=G^{*}-gain_i\geq M-gain_i$；
+
+总时间变为$T^{\prime}=T^{*}-time_{-}i$。
+
+如果存在另一个解$S^{n}$，能够在增益$\geq M-gain_{-}i$的条件下获得比$T^{\prime}$更小的时间，那么$S^{\prime\prime}\cup\{i\}$将是一个比$S$更优的解，这与$S$是最优解矛盾。
+
+\textbf{证毕。}
+
+\textbf{定理4.2：在DAG调度模型中，将所有热备份任务的副版本都放在性能最好的
+计算单元$P_h$上计算可靠度，得到的可靠度$RH^j$是实际异构调度的可靠度$R_{actual}$的下界。}
+
+\textbf{证明：}
+
+针对单个子任务$\tau_{usi}^j$，设子任务$\tau_{i}$的计算需求为$C_{i,C}$。
+
+若在计算单元$P_k$上单独运行（无备份），由于$\lambda_{k}/W_{ik}^{j}\leq\lambda_{h}/W_{ih}^{j}$
+
+$R(i,k) \approx 1 - \lambda_k \times W_{ik}^j \geq 1 - \lambda_h \times W_{ih}^j$。
+
+若在$P_k$和$P_p$上做热备份（任一成功即可）：
+\begin{equation}
+\begin{aligned}
+    R^*(i,k) &\approx \lambda_k \times W_{ik}^j + \lambda_p \times W_{ip}^j - \lambda_p \times \lambda_k \times W_{ik}^j \times W_{ip}^j \\
+             &\geq 2\lambda_H \times W_{ih}^j - \lambda_H^2 \times W_{ih}^{j2}
+\end{aligned}
+    \label{eq:4-9}
+\end{equation}
+
+令$\alpha_k = \zeta_k / W_k^j$表示单位计算量的故障率，已知对任意$P_k$和$P_p$：
+\begin{equation}
+    \zeta_k \geq \frac{W_k}{W_p} \zeta_p
+    \label{eq:4-10}
+\end{equation}
+
+则$\alpha_k = \dfrac{\zeta_k}{W_k} \geq \dfrac{\zeta_p}{W_p} = \alpha_p$。
+
+结论：性能最高的计算单元$P_h$，其单位计算量的故障率值最大（单位计算量的故
+障概率最高）。
+
+实际异构调度可靠度：
+\begin{equation}
+\begin{aligned}
+    R_{actual} &= \prod_{i \in S} R^*(i,k) \prod_{i \notin S} R(i,k) \\
+               &\geq RH^j = \prod_{i \in S} R^*(i,h) \prod_{i \notin S} R(i,h)
+\end{aligned}
+    \label{eq:4-11}
+\end{equation}
+
+所以：$RH^j \leq R_{actual}$
+
+因此，在星载故障模型前提下，用性能最好的计算单元来评估热备份的可靠度，得到的是实际异构调度可靠度的下界。
+
+\textbf{证毕。}
+
+\textbf{LERFT冷备份容错策略：}
+
+在LERFT精确量化复制热备份容错的基础上，还需要对星载DAG任务进行冷备份容错，即管理计算单元监控每个子任务的调度结果，如果成功就继续调度后续任务，如果不成功，则重新将失败运行的任务放回待调度序列重新调度，保证星载DAG任务的及时完成。
+
+综上，LERFT容错算法流程图如图所示：
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.65\linewidth]{figures//method4/LERFT容错算法流程图.pdf}
+    \caption{LERFT容错算法流程图}
+    \label{fig:4.2}
+\end{figure}
+
+图\ref{fig:4.2}中上半部分为热备份容错策略，下半部分为冷备份容错策略。该流程确保了在星载资源受限环境下，以最小的额外开销满足任务的可靠性要求，同时通过冷备份容错处理运行时故障，提高系统鲁棒性。
+
+在多任务的星载星载DAG任务调度中，实时性是空间分布式嵌入式系统安全可靠运行的前提，如何在强实时性和高性能之间取得符合需求的权衡是星载DAG任务调度的核心所在。
+
+针对多DAG的星载DAG任务集合，采用多关键级策略制定DAG任务的优先级，以确保高关键级功能的实时性，该策略的核心思想是：
+
+\begin{enumerate}[label=\arabic*),nosep]
+    \item 在任务分配上，针对所有星载DAG任务设置优先级，每一个分布式任务$\tau_{us}^{j}$都拥有一个任务优先级$S_{us}^j$，用于对任务优先级进行排序，高关键级DAG任务优先；
+    \item 在相同关键级任务中，依据任务截止时间EDF动态调度策略，即拥有最小截止时间的任务优先调度。
+    \item 在相同DAG任务中，采用优化的启发式评估方式，针对总DAG任务的花费代价的最优特性开展子任务调度。
+\end{enumerate}
+
+\subsection{动态更新计算资源和更新待调度任务}
+
+更新可用计算资源：检查计算单元可用时间，将可用时间不为0的计算单元纳入星载DAG任务的可用计算单元集合$\mathbf{PA}$，其可用计算单元数量为$\mathbf{NP}$。
+
+更新待调度任务：
+
+将星载DAG任务的动态调度划分为：任务排序、任务就绪、任务分配、新DAG到来、任务运行与系统监视6个步骤。
+
+基于上述步骤，在该框架下引入4个队列，分别为已调度任务序列$\mathbf{TD}$、待调度任务序列$\mathbf{TR}$、运行任务序列$\mathbf{TS}$和等待队列$\mathbf{TW}$。
+
+更新待调度任务序列和计算待调度子任务数量的步骤如下：
+
+\textbf{步骤1：}检查运行任务序列$\mathbf{TS}$中的子任务，是否由被分配的计算单元返回完成标志。如果完成，将完成的子任务放入已调度任务序列$\mathbf{TD}$；针对存在主版本冗余调度的子任务，主副版本子任务中如果有一个返回完成标志则认为该子任务已完成运行；如果该任务运行失败在完成时间后未返回成功标志，则将该子任务再次放入待调度任务序列$\mathbf{TR}$；
+
+\textbf{步骤2：}检查等待队列$\mathbf{TW}$中的子任务$\tau_{usi}^j$的前置子任务$pred(\tau_{usi}^j)$，当该子任务的所有前置任务均已完成调度纳入已调度任务序列$\mathbf{TD}$时，则将该子任务$\tau_{usi}^j$和其冗余副版本任务$\beta_{usi}^j$（如存在）均列入待调度任务序列$\mathbf{TR}$；
+
+\textbf{步骤3：}计算$\mathbf{TR}$中的待调度任务的数量$\mathit{NT}$。如果$\mathit{NT}$不为0，则将$NT$作为待调度子任务数量进行调度。
+
+\subsection{启发式关键路径综合评估函数}
+
+非周期性软实时任务为有向无环DAG任务，针对其子任务需要排布调度优先级。针对DAG任务的静态调度，传统的静态调度算法主要包括基于表调度的HEFT、CPOP、PEFT\cite{Arabnejad2014ListSchedOptimistic}等，但其主要面向任务和计算资源固定的向静态调度场景，上述算法均针对独占计算资源情况下进行排布。由于星载分布式计算资源动态变化，非周期性软实时任务优先级低于上述任务，在给该任务分配的时候，仅剩下碎片化的计算资源，因此无法采用静态调度提前给任务全局性地分配计算资源。
+
+在动态调度中，如果仅针对当前待分配子任务按照贪婪算法进行分配，仅能获得局部最优解而不是整个任务最大完成时间和功耗消耗代价的全局最优解。因此，本文引入启发式关键路径函数$Fit^j$对子任务调度分配结果进行评估以获取最优化的任务最大完成时间和功耗消耗代价。$Fit^j$作为子任务调度优先级依据，拥有最好适应值的子任务优先调度。
+
+首先需要计算子任务分支路径，针对待调度任务中的一个DAG任务，设置子任务为$\tau_{us}^j$。
+
+基于拓扑关系$MAP$，通过$\text{pred}(\tau_{usi}^j)$和$\text{succ}(\tau_{usi}^j)$计算子任务$\tau_{usi}^j$的分支路径。从$n_{entry}$开始直到$n_{exit}$计算拓扑路径最大数量为$NL_{max}^j$的分支路径集合$\mathbf{LP}^j$：
+\begin{equation}
+    \mathbf{LP}^j = [\mathbf{L}_1^j, \mathbf{L}_2^j, \ldots \mathbf{L}_{NL_{max}}^j]
+    \label{eq:4-12}
+\end{equation}
+
+其中，$\mathbf{L}_i^j = [k]$，$i \in Z[1, NL_{max}^j]$，$k \in Z[1,NP]$为路径经过的子任务$\tau_{usi}^j$编号，$NL_i^j$为$\mathbf{L}_i^j$经过的最大子任务数量。
+
+常规算法仅针对待调度任务在被分配计算单元的运行时间（makespan）进行资源分配调度。该算法仅能获得DAG任务子任务调度时的局部最优解，无法使整个任务的最大完成时间最小化，且不能实现面向功耗消耗的负载均衡效果。本文采用启发式关键容错路径函数开展适应度评价以缩短DAG任务并减小任务消耗的功耗并提升可靠性。
+
+DAG任务在动态计算资源的调度为一个马尔科夫过程，如果针对未分配任务进行全局评价会带来较大计算消耗。本文采用预分计算单元评估待调度子任务，采用平均计算单元性能评估未分配子任务：如果$\tau_{usi}^j$正在被调度待分配计算单元，则$\mathbf{MAP}^j(\mathrm{i})$为选择的计算单元编号；如果$\tau_{usi}^j$未被调度，则按照星载综合计算单元典型计算单元$p_e$的性能进行评估。
+
+根据$\tau_{usi}^j$的分配优先级排序，按照优先级从高到低在$\mathbf{PA}$中选择计算单元。如果存在热备份任务，按照热备份任务中代价较小的计算，通常主版本任务调度优先级较高，具有较好的综合评价结果，因此可以简化为仅计算主版本任务。则$\tau_{usi}^j$分配在$P_k$的路径权重为：
+
+\begin{equation}
+    v^j(i,k) =
+    \begin{cases}
+Q_{ik}^j\times(\theta_rR_{ik}^j+\theta_w+\theta_bB_{ik}^j),&\tau_{izi}^j\in\mathbf{TD}\\Q_{i,MAP_T(i)}^j\times(\theta_rR_{i,MAP_T(i)}^j+\theta_w+\theta_bB_{i,MAP_T(i)}^j),&\tau_{usi}^j\in\mathbf{TR}\\Q_{ie}^j\times(\theta_rR_{ie}^j+\theta_w+\theta_bB_{ie}^j),&\tau_{usi}^j\in\mathbf{TW}
+    \end{cases}
+    \label{eq:4-13}
+\end{equation}
+
+根据已调度任务、适应度评价和均值代价计算关键评估路径$Fit^j$作为该分配的关键路径代价：
+\begin{equation}
+    Fit^j = \max_{1 \leq n \leq NL_{max}} \sum_{i=1}^{KL_i} v^j(i,k)
+    \label{eq:4-14}
+\end{equation}
+
+按照适应值对非周期软实时DAG任务的子任务进行优先级划分，适应值最小的任务最优先分配。
+
+
+\subsection{星载最大努力任务-星载计算资源映射匹配}
+
+本文基于进化思想对星载DAG任务进行动态调度，针对管理计算单元的不同计算能力，先后提出了三种进化优化算法。三种算法均包括初始化种群、适应度计算、进化优化算法、合法性修正和结果评价几个步骤。
+
+\subsubsection{双种群遗传进化优化智能调度算法}
+
+星载任务的实时性要求和星载负责调度的管理计算单元的计算能力受限特性，使得星载任务调度不能和地面智能调度一样仅考虑是否能达到最优解，而是要充分考虑管理计算单元的弱计算能力，在调度计算时间和收敛之间进行综合考虑，获得收敛速度快、计算要求低和收敛结果可接受的智能调度算法。
+
+由于处理星载调度计算的嵌入式计算单元资源受限，不能像地面服务器一样采用复杂的优化算法，地面常用的强化学习、大模型等智能算法由于计算时间远超过待调度任务截止时间而无法采用，需要选择简化的智能算法，在计算复杂度和搜索性能方面取得折中。
+
+分析Genetic Algorithm(GA)\cite{Samal2014HybridGA}，Artificial Bee Colony(ABC)\cite{Li2019ImprovedABC}，Particle Swarm Optimization (PSO) \cite{Tang2020PSOEmergency}，Ant Colony Optimization (ACO) \cite{Jia2019ACOEnergy}，the Slime Mould Algorithm (SMA) \cite{Zhu2024ImprovedSMA}和the Archimedes Optimization Algorithm (AOA)\cite{Hashim2020AOA} 等算法，其智能进化的计算复杂度均较大。在智能进化算法中，GA算法由于计算简单，仅采用基因交叉、变异的方法，适合在FPGA上进行计算，无需消耗CPU资源，比较适合在星载管理计算单元中使用。因此本文选择GA作为基础算法进行优化设计，仅对基因种群开展FPGA硬件可方便实现的交叉和变异的逻辑运算操作，通过交叉扩展搜索范围，通过变异进行邻域搜索。该算法在种群进化过程中无需处理器参与加法和乘法的数学运算，化简星载调度算法的计算复杂度。
+
+遗传算法（GA）因其计算简单、易于硬件实现，在星载资源受限环境中具有应用潜力。然而，传统GA在星载动态调度中收敛速度较慢，需要大量迭代才能获得满意解，难以满足实时性要求。为此，本文首先针对GA算法收敛速度较慢的问题，借鉴种群思路，在进化算法基础上提出双种群遗传进化优化智能调度算法(elite-guided opposition-based Improved Genetic Algorithm，简称IGA)进行收敛速度的优化，优化后也主要依托交叉和变异实现新种群的生成，尽量不增加计算复杂性，实现低计算密度的优化算法，通过引入精英引导与反向学习机制，在保持GA低计算复杂度的前提下，加快收敛速度，降低调度时延。
+
+进化-种群优化算法的任务调度算法框架包括计算子任务分支路径、状态更新、优化进化算法分配调度优先级、按照优先级调度任务等步骤，算法流程如图\ref{fig:4.3}所示：
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.65\linewidth]{figures//method4/IGA算法框图.pdf}
+    \caption{IGA算法框图}
+    \label{fig:4.3}
+\end{figure}
+
+初始化种群、结果评价和按照优先级调度任务均与GA算法一致，不再赘述。
+
+1）初始化种群
+
+由于每次调度时待调度任务和可获取计算资源均是动态变化的，如果采用子任务与计算单元编号对应的矩阵式编码方式，例如$NT$个待调度子任务与$NP$个可用计算单元的编码空间将带来较大的解空间$NP^{NT}$，带来较大的离散性使得收敛速度变慢。因此本文采用子任务调度优先级编码，设置待调度任务集合为$\mathbf{TD} = [\tau_{di}]$，设置基因编码的种群数量为$gn$。
+
+初始化：随机产生$gn$个初始化编码组代表一个基因。
+\begin{equation}
+    D_i = \left[D_{ij}\right]
+    \label{eq:4-15}
+\end{equation}
+
+其中，$i \in \mathbf{N}[1,gn]$，$j \in \mathbf{N}[1,NTD]$，$D_{ij} \in [1,NT]$。
+
+$D_{ij}$表示待调度子任务$\tau_{di}$的调度优先权，表示待调度子任务$\tau_{di}$的调度优先权，1优先权最大，$NT$优先权最小。调度器将待调度子任务根据从1到$NT$的优先级按照贪婪准则分配计算资源。
+
+该编码方式的解空间为$NT!$，可以缩减种群的计算量。
+
+初始化时，随机产生$gn$个$D_{ij}$。
+
+2）进化优化
+
+分析GA算法和其他算法的优缺点可知，在初始化阶段，如果$gn$相同，则初始搜索覆盖范围基本相同。
+
+但是基于动物种群的群智能算法可以通过信息共享，使得每个个体可以获取自己和全局的趋势信息，从而快速调整自己的进化方向向最优解趋同，加快收敛速度。在基因变异物竞天择过程中，差异化的基因种群可获得更高的子代结果，因此本文借鉴种群思想，设计基因异构集群，集群内部个体均可获取全局信息和个体信息选择进化方向从而加快收敛速度，集群之间采用异构进化策略扩展搜索范围防止种群收敛过快进入早期局部收敛陷阱。
+
+基因异构集群的思路：通过差异化的适应度函数挑选不同特点的优势集群作为差异化精英群体，最优秀的基因直接引入下一代；差异化精英群体按照概率选择部分精英群体之间通婚学习精英群体基因特征；最差群体之间差异化通婚并反向学习获得新的基因序列扩展搜索范围。
+
+a)评价值处于最优秀群体的个体，保留原有基因特征，仅在变异时进行邻域混沌搜索作为子代基因；
+
+b)评价值未处于优势群体的精英个体，如果在交叉概率内，则对差异化精英群体基因进行种群之间交叉作为子代基因；
+
+c)评价值处于最末端群体的个体，如果在交叉概率内，则种群之间交叉并反向学习结果作为子代基因。
+
+设置邻域交叉概率为$pc$，邻域变异概率为$pm$，设置种群最大迭代次数为$ger$。
+
+基因子代按照如下规律进行交叉进化：
+\begin{equation}
+    \mathbf{D}_i' =
+    \begin{cases}
+        \mathbf{D_i}, & Fit(\mathbf{D_i}) > PL \\
+        \mathbf{X_i}, & Fit(\mathbf{D_i}) \leq PL \ \& \ \text{rand} < pc \\
+        \mathbf{DBEST}^*, & Fit(\mathbf{D_i}) \leq PL \ \& \ \text{rand} \geq pc
+    \end{cases}
+    \label{eq:4-16}
+\end{equation}
+
+其中，$PL$为精英群体适应度阈值。$\mathbf{DBEST}$为排名第一的最优节点。$\mathbf{X}_i$为针对$\mathbf{D}_i$进行精英基因交叉处理后的子代基因，设置$d = \text{randi}(NT)$，则：
+\begin{equation}
+    \mathbf{X_i} =
+    \begin{cases}
+        \mathbf{D_i}[1:d] \cup \mathbf{DS}[d+1:NT], & i \bmod 2 = 0 \\
+        \mathbf{DS}[1:d] \cup \mathbf{D_i}[d+1:NT], & i \bmod 2 = 1
+    \end{cases}
+    \label{eq:4-17}
+\end{equation}
+
+$\mathbf{DS}$为随机选择的精英群体，$\mathbf{DBEST}^*$为$\mathbf{DBEST}$反向学习的结果：
+\begin{equation}
+    \mathbf{DBEST}^* =
+    \begin{cases}
+        \mathbf{D}_{ceil(NT/2)}[1:d] \cup \mathbf{DBEST}[d+1:NT], & i \bmod 2 = 0 \\
+        \mathbf{DBEST}[1:d] \cup \mathbf{D}_{ceil(NT/2)}[d+1:NT], & i \bmod 2 = 1
+    \end{cases}
+    \label{eq:4-18}
+\end{equation}
+
+其中$ceil()$为向上取整。
+
+之后针对$\mathbf{D_i'}$进行变异操作得到$\mathbf{D_i''}$，邻域变异概率为$\mathrm{pm}$，通过交换算子寻找变异邻域。
+
+3）结果评价
+
+针对基因选择的结果进行评估，如果迭代次数超过$ger$则停止计算。
+
+如果所有基因均相同，则停止计算。
+
+如果连续$S$次迭代关键路径评价值相等，则停止计算，$S$可根据实际计算情况设置。
+
+由于需要最短的迭代时间，因此本文仅采用较低的迭代次数作为截止条件。
+
+4）按照优先级调度任务
+
+按照$\mathbf{DBEST}$的优先级调度待调度任务，在可选计算单元中计算匹配性，将子任务分配至计算单元，然后将子任务纳入已调度任务序列$\mathbf{TD}$，状态设置为已调度；如果不可调度则将子任务状态设置为待调度，重新进入待调度任务序列$\mathbf{TR}$等待调度。
+
+以一个典型的星载载荷目标识别DAG任务为例进行任务调度，根据某红外小目标检测模型FADet\cite{Feng2025FADet}，基于论文核心算法流程，梳理其DAG模型如下：
+
+FADet模型包括输入预处理、Stem Block特征提取、FG Block处理、特征增强模块、多尺度特征聚集、跨层特征分发、解码器初始化、MixDecoder阶段等。
+
+为说明动态调度算法的测试用例，图\ref{fig:4.4}给出了FADet红外目标检测模型的DAG拓扑结构。该图展示了子任务间的数据依赖关系，为后续调度仿真提供了基础。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures//method4/FADet模型DAG拓扑图.pdf}
+    \caption{FADet模型DAG拓扑图}
+    \label{fig:4.4}
+\end{figure}
+
+\newpage
+子任务计算需求模型设置如表4.1所示：
+
+\begin{table}[htbp]
+\centering
+\caption{FADet子任务模型表}
+\label{4.1}
+\begin{tabular}{|C{1.5cm}|C{3cm}|C{7cm}|}
+\hline
+\textbf{序号} & \textbf{子任务名称} & \textbf{计算需求} $o_{bei}^C + \alpha_{D-C} \times o_{bei}^D + \alpha_{F-C} \times o_{bei}^F$ \\
+\hline
+1  & 输入预处理   & $50 + rand() \times 100$  \\
+\hline
+2  & Stem块处理  & $200 + rand() \times 300$ \\
+\hline
+3  & FG块处理1  & $500 + rand() \times 500$ \\
+\hline
+4  & FG块处理2  & $500 + rand() \times 500$ \\
+\hline
+5  & FG块处理3  & $500 + rand() \times 500$ \\
+\hline
+6  & FG块处理4  & $500 + rand() \times 500$ \\
+\hline
+7  & 特征增强模块  & $300 + rand() \times 400$ \\
+\hline
+8  & 多尺度特征聚集 & $400 + rand() \times 400$ \\
+\hline
+9  & 跨层特征分发  & $350 + rand() \times 350$ \\
+\hline
+10 & 解码器初始化  & $150 + rand() \times 200$ \\
+\hline
+11 & 解码器阶段1  & $200 + 50 + rand() \times 200$  \\
+\hline
+12 & 解码器阶段2  & $200 + 100 + rand() \times 200$ \\
+\hline
+13 & 解码器阶段3  & $200 + 150 + rand() \times 200$ \\
+\hline
+14 & 解码器阶段4  & $200 + 200 + rand() \times 200$ \\
+\hline
+15 & 输出         & $200 + rand() \times 300$ \\
+\hline
+\end{tabular}
+\end{table}
+
+设置计算单元$\mathbf{PU} = [\mathbf{P}_i]$，$NP = 15$。
+
+计算单元模型的设置如下所示：
+
+$O_k^C + \alpha_{D-C} \times O_k^D + \alpha_{F-C} \times O_k^F$设置为$0.5 + rand() \times 2.5$；
+
+$D^{MAP(s-1),s}$随机设置为$4 + rand() \times 11$；
+
+$\omega_k$随机设置为$0.5 + rand() \times 1.5$；
+
+$\varpi_k$随机设置为$0.05 + rand() \times 0.15$；
+
+$R_k$随机设置为$rand()$。
+
+调度算法中的参数设置为：$\theta_w = \theta_p = 0.4$，$gn = 15$，$pc = 0.8$。在图\ref{fig:4.3}所示DAG任务框图条件下，按照下表所示任务参数，分别仿真GA算法和IGA算法。图\ref{fig:4.5}对比了IGA在FADet任务上的收敛曲线。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures//method4/IGA收敛情况.png}
+    \caption{IGA收敛情况}
+    \label{fig:4.5}
+\end{figure}
+
+IGA和遗传进化算法GA对比结果如表\ref{4.2}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{IGA与GA运行情况对比表}
+\label{4.2}
+\begin{tabular}{|C{5cm}|C{4cm}|C{4cm}|}
+\hline
+\textbf{项目} & \textbf{GA} & \textbf{IGA} \\
+\hline
+初始最优适应度     & 5430.04  & 5224.14  \\
+\hline
+最优适应度        & 4419.37  & 4049.73  \\
+\hline
+改进幅度          & 18.61\%  & 22.48\%  \\
+\hline
+收敛代数          & 14       & 14       \\
+\hline
+最终种群平均适应度  & 5346.14  & 5129.07  \\
+\hline
+最终种群适应度标准差 & 960.53   & 1224.09  \\
+\hline
+\end{tabular}
+\end{table}
+
+对模型运行5次求平均，算法的收敛结果如表\ref{4.3}所示：
+
+\begin{table}[!h]
+\centering
+\caption{IGA与GA收敛情况对比表}
+\label{4.3}
+\begin{tabular}{|C{4cm}|C{4.5cm}|C{4.5cm}|}
+\hline
+\textbf{项目} & \textbf{GA} & \textbf{IGA} \\
+\hline
+综合目标值MC   & $3582.70 \pm 461.80$  & $3391.39 \pm 727.03$  \\
+\hline
+时间代价TC    & $3683.10 \pm 1036.75$ & $3548.91 \pm 859.56$  \\
+\hline
+可靠性代价RC  & $3409.84 \pm 800.42$  & $3186.20 \pm 1018.32$ \\
+\hline
+功耗代价PC    & $3705.37 \pm 920.86$  & $3517.82 \pm 757.02$  \\
+\hline
+执行时间（秒） & $4.03 \pm 1.15$       & $4.60 \pm 1.10$       \\
+\hline
+\end{tabular}
+\end{table}
+
+
+根据表\ref{4.2}和表\ref{4.3}的结果对比可知，IGA与GA相比，通过精英引导与反向学习机制，收敛速度更优，在相同迭代次数下收敛速度提升8\%，综合目标值优化6\%，可以获得较优的综合目标值、较低的功耗、更高的可靠性和更小的makespan。经分析，IGA算法引入了精英群体，通过优秀个体信息的引导加快了种群的进化速度，在没有大幅增加计算时间的基础上，获得了更优的可靠性代价、功耗代价和综合目标值，更适合星载任务的快速调度。
+
+\subsubsection{木联网进化优化轻量化智能调度算法（WNEA）}
+
+
+经过对上文仿真结果进行分析对比可知，IGA通过精英引导显著提升了收敛速度，但其每代仍需进行适应度排序和种群评估，计算开销仍随任务规模增长。在星载管理计算单元算力极度受限的情况下，进一步降低计算复杂度成为关键需求，需要进一步加速算法收敛速度降低调度时间。
+
+为此，本文受到森林生态系统繁殖策略启发，引入生物界种群概念，设计了一种基于木联网进化思想的智能调度算法（WNEA，Wood ioT Nimble Evolutionary Algorithm）。该算法模拟自然界中不同生存状态树木的差异化繁殖策略，通过繁殖强度函数动态划分精英、平衡、探索三个子群，并引入增量式适应度计算，大幅减少冗余评估，在保证解质量的同时实现轻量化调度。
+
+植物思考能力很低，但是却在自然界持续蓬勃生长，且总能找到优化的生存空间。且根据研究，森林内植物的根系通过真菌进行互联，可以实现微弱的信息互联。
+
+思考能力不足对应星载管理计算单元计算能力不足，根系微弱连接对应星载网络延迟大易断开的特点。本文受到森林生态系统繁殖策略启发，模拟了自然界中不同生存状态的树木所采取的差异化繁殖策略。
+
+在自然森林中：
+
+1）优势树木（精英个体）：占据良好生态位，采取强化繁殖策略，大量产生优质后代；
+
+2）中等树木（平衡个体）：通过基因交流与重组，平衡遗传稳定性与适应性；
+
+3）弱势树木（探索个体）：采取风险探索策略，寻找新的生态位机会。
+
+WNEA调度算法框架如图\ref{fig:4.6}所示：
+\newpage
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.55\linewidth]{figures//method4/WNEA调度算法框架.pdf}
+    \caption{WNEA调度算法框架}
+    \label{fig:4.6}
+\end{figure}
+
+本节参考木联网的生存思路，采用分层自适应繁殖框架，设计了一套轻量化木联网进化优化的智能调度算法，算法整体流程包括：初始化种群、生存环境评价 、分层繁殖策略 +新生个体替换、收敛判断、按照优先级调度任务五个环节。
+
+1）初始化种群
+
+与IGA算法的初始化设置一致，不再赘述。
+
+2）生存环境评价优化
+
+针对每代每个种群计算综合评价函数也是计算消耗较大的环节，本节针对生存环境评价函数的设计在上文的基础上进行改进。
+
+由于DAG任务每条路径的综合评价函数已经完成计算，仅每次调度时更新$NT$
+个参数，因此优化综合评估函数计算环节，针对DAG任务的$NL_{max}$个路径设置存储空间，针对每代的每个种群进行计算时，仅替换发生变更的数据，即针对每个待调度任务：
+\begin{equation}
+\begin{aligned}
+    v(i,k)^j = v(i,k) &- (\theta_r R_{ie}^j + \theta_w Q_{ie}^j + \theta_b B_{ie}^j) \\
+                       &+ (\theta_r R_{i,SCH_i^j}^j + \theta_w Q_{i,SCH_i^j}^j + \theta_b B_{i,SCH_i^j}^j)
+\end{aligned}
+    \label{eq:4-19}
+\end{equation}
+
+该优化过程虽然增加了$NL_{max}$个存储空间，但是将计算复杂度降低到待调度子任
+务数量，适合计算能力较低的星载计算环境。
+
+3）分层繁殖策略和新生个体替换
+
+进化算法存在的主要问题包括：陷入局部最优解和收敛速度较慢两个方面。
+
+本文的WNEA可进一步防止陷入局部最优解，同时引入多种群交互思路和反向学习加快算法收敛速度。
+
+首先基于相对关系的动态阈值计算，每个编码代表树木生长的地点，树木虽然不会移动，但是可以反馈自身的生存环境，从而影响下一代的位置选择。每个编码代表一个生存位置。
+
+森林繁殖算法三层繁殖策略体系基于组别进行优化进化。子代按照如下规律进行进化：
+
+1）适宜的生长点，深度开发优质解空间区域，树木繁殖强度大，树木多在附近进行繁殖，新的小树木寻找了新的优势地点；精英导向以一定概率保留当前个体的优良基因片段，并引入历史最优个体的优势基因模式；变异强度与繁殖强度负相关，保持精英特性。
+
+2）普通生长点，平衡探索与开发，促进种群多样性维持，树木通过与适宜生长点的树木有性繁殖生长出新的树木，离适宜生长点越远，传播越困难，适宜生长点与普通生长点的环境差别越大，新的树木更容易生长在靠近适宜生长点的茁壮树木旁边；采用精英引导交叉+自适应变异双重策略；单点交叉交换任务分配序列片段，推动种群整体进化；
+
+3）劣势生长点，跳出局部最优，探索新解空间区域树木不适宜生长，通过散播的种子探索新的环境，同时由于最优势的树木的种子传播的更远，因此搜索适应生长点的树木的反向学习地点作为下一代的生长地点，增强种群多样性，防止早熟收敛。
+
+在此基础上，针对新生树进行淘汰，如果新生树木和老树重叠将无法生长，淘汰后重新随机产生。
+
+该算法通过繁殖强度自适应、变异强度自适应和种群规模自适应模拟自然界的多层次繁殖策略，在保持种群多样性的同时有效提升收敛速度，为复杂任务调度问题提供了高效的求解方案。
+
+首先定义如下参数：
+
+\textbf{定义1（繁殖强度函数）：}
+
+繁殖强度（Reproduction Strength，$RS_i^j$）是个体繁殖策略选择的核心指标：
+\begin{equation}
+    RS_i^j = \alpha \times (f\_avg / Fit_i^j) + (1-\alpha) \times ((L-m_i)/L)
+    \label{eq:4-20}
+\end{equation}
+
+其中，$\alpha$：适应度分量权重系数，实际可根据不同任务调试确认，实际可根据不同任务调试确认；
+
+$Fit_i^j$：个体$i$的当前适应度值；
+
+$f\_avg$：种群平均适应度值；
+
+$L$：最大容忍未改进代数（limit）；
+
+$m_i$：个体$i$的当前未改进代数。
+
+\textbf{定义2（三层繁殖子集）：}
+
+根据繁殖强度值，将种群划分为三个子集：
+\begin{equation}
+\begin{aligned}
+    S\_elite &= \{RS_i^j > \theta\_high\} \\
+    S\_balanced &= \{\theta\_low \leq RS_i^j \leq \theta\_high\} \\
+    S\_exploration &= \{RS_i^j < \theta\_low\}
+\end{aligned}
+    \label{eq:4-21}
+\end{equation}
+
+其中：$\theta\_high$：精英繁殖阈值，实际可根据不同任务调试确认；$\theta\_low$：探索繁殖阈值，实际可根据不同任务调试确认。
+
+\textbf{定义3（精英繁殖次数函数）：}
+
+$N_{\mathit{offspring}} = \max(1, \lfloor \beta \times RS_i^j \rfloor)$为精英繁殖次数，繁殖强度越大可以繁殖的越多，将优秀基因传承下去。
+
+其中，$\beta$为基础繁殖数量参数，初始设置为2，根据每次任务的最大待调度任务个数调试确定。
+
+则进化公式如下所示：
+\begin{equation}
+    D_i' =
+    \begin{cases}
+        Elite(\max(1,\mathit{NPD} \times round(0.1/RS_i^j)), N_{\mathit{offspring}}),& D_i \in S\_elite \\
+        X_i, & D_i \in S\_balanced \\
+        \mathbf{DBEST}^*, & D_i \in S\_exploration \ \& \ rand \geq pc \\
+        randperm(1, \mathit{NPA}), & D_i \in S\_exploration \ \& \ rand < pc
+    \end{cases}
+    \label{eq:4-22}
+\end{equation}
+
+其中：
+
+$Elite(\max(1, \mathit{NP} \times round(0.1/RS_i^j)), N_{\mathit{offspring}})$为产生数量为$N_{\mathit{offspring}}$个子代，子代的选择为其新的选择范围受变异半径$r = \max(1, \mathit{NP} \times round(0.1/RS_i^j))$影响，从当前处理器以外的变异半径中随机选取处理器：
+\begin{equation}
+    \mathbf{D}_i[j] = randi(\max(0, \mathbf{D}_i[j]-r), \min(\mathit{NP}, \mathbf{D}_i[j]+r)), \quad j \in [1, NTD]
+    \label{eq:4-23}
+\end{equation}
+
+$\mathbf{DBEST}$为排名第一的最优节点。$\mathbf{X}_i$为针对$\mathbf{D}_i$进行精英基因交叉处理后的子代基
+因，设置$d = \text{randi}(\mathit{NTD})$，则：
+\begin{equation}
+    \mathbf{X}_i =
+    \begin{cases}
+        \mathbf{D}_i[1:d] \cup \mathbf{DS}[d+1:\mathit{NTD}], & i \bmod 2 = 0 \\
+        \mathbf{DS}[1:d] \cup \mathbf{D}_i[d+1:\mathit{NTD}], & i \bmod 2 = 1
+    \end{cases}
+    \label{eq:4-24}
+\end{equation}
+
+$\mathbf{DS}$为随机选择的精英群体，$\mathbf{DBEST}^*$为$\mathbf{DBEST}$反向学习的结果；
+
+4）收敛判断
+
+针对观察环境点选择的结果进行评估，如果迭代次数超过$ger$则停止计算。
+
+5）按照优先级调度任务
+
+按照$\mathbf{DBEST}$的优先级调度待调度任务，在可选计算单元中计算匹配性，将子任务分配至计算单元，然后将子任务纳入已调度任务序列$\mathbf{TD}$，状态设置为已调度；如果不可调度则将子任务状态设置为待调度，重新进入待调度任务序列$\mathbf{TR}$等待调度。
+
+\textbf{定理4.3：随着迭代次数增加，种群包含全局最优解的概率趋近于1，即WNEA算法是可收敛的。}
+
+\textbf{证明：}
+
+使用马尔可夫链模型来证明收敛性。假设搜索空间是有限的（如果连续，可以离散化处理），适应度函数$Fit: S \to R$有全局最优解$x^*$，且$S^* = \{x \in S: Fit(x) = Fit^*\}$是最优解集。算法生成种群序列$\mathbf{D}^1, \mathbf{D}^2, \ldots$，其中$\mathbf{D}^t$是第$t$代种群。
+
+\textbf{步骤1：精英保留（Elitism）}
+
+由于算法使用贪婪选择（子代与父代比较后保留更优个体），这意味着历史最优解永远不会丢失。定义$B_t = \max\{Fit(x): x \in \mathbf{D}^t\}$为第$t$代的最佳适应度，则$B_t$是单调不减的序列。因此，一旦全局最优解$x^*$被找到，它将被保留在后续种群中。这满足了收敛性的一个关键条件。
+
+\textbf{步骤2:全局探索（Global Exploration）}
+
+为了确保算法能从任何非最优状态到达全局最优状态，证明进化操作具有正概率生成全局最优解。
+
+\begin{itemize}[nosep]
+    \item \textbf{分位数分组：}动态分组基于当前种群的分布，这有助于维持多样性，防止早熟收敛。由于分位数随种群变化，组别也会变化，确保劣势组总有个体进行全局搜索。
+    
+    \item \textbf{进化操作分析：}
+
+   \textbf{ 适宜生长点（局部搜索）：}如果局部搜索（如小范围变异）有正概率改进个体，但它可能无法逃脱局部最优。但结合其他组操作，整体算法能平衡探索和利用。
+   
+    \textbf{普通生长点（交叉）：}与精英组交叉引入多样性。距离和环境差异的影响确保了交叉不是完全随机，但只要有正概率与精英组交叉，就能传播优良基因。
+    
+    \textbf{劣势生长点（全局搜索）：}关键点在于"反向学习"。反向学习被设计对称映射，那么从任何点都有正概率生成任何其他点，包括全局最优解。假设劣势生长点的操作包括一个随机变异组件，使得对于任何$x \in S$和任何$y \in S$，存在$\delta > 0$使得$P(\text{从}x\text{生成}y) \geq \delta$。这确保了搜索空间的不可约性。
+\end{itemize}
+
+\textbf{步骤3:马尔可夫链建模}
+
+将算法建模为一个齐次马尔可夫链，状态空间为所有可能种群的集合$P$。每个状态$D^t$是一个种群。算法的转移概率由进化操作和选择决定。
+
+\begin{itemize}[nosep]
+    \item \textbf{马尔可夫性：}下一状态$D^{t+1}$仅依赖于当前状态$D^t$（因为分组和操作基于当前种群），因此具有马尔可夫性。
+    \item \textbf{不可约性（Irreducibility）：}从任何状态$s \in S$，有正概率转移到任何其他状态$s' \in S$。关键在于劣势生长点的探索操作（反向学习）具有全局搜索能力。
+\end{itemize}
+
+反向学习定义对于当前最优个体${x_{{\rm{best}}}}$，生成反向个体${x_{{\rm{opp}}}}$满足${x_{{\rm{opp}}}} = {\rm{LB}} + {\rm{UB}} - {x_{{\rm{best}}}}$（在优先级编码空间中为对称映射）。该映射是双射，且覆盖整个解空间。
+
+结合变异操作（交换变异），从任何个体有正概率生成任意其他个体。具体地，设任意目标个体$y \in X$，可通过有限步交换（最多$n$步）从当前个体$x$得到。由于变异概率$pc>0$，且每次变异可随机选择交换位置，故$x$从$y$到的转移概率$P(x \to y) \ge (pc/C)^n > 0$，其中$C$为常数。
+
+精英组和平衡组的操作同样具有正概率生成新个体，但可能局限于局部邻域。然而，劣势组的全局探索确保了链的不可约性：从任何种群，可先通过劣势组生成一个覆盖整个解空间的个体，再通过交叉、变异等操作生成任意目标种群。因此，存在正概率从$s$转移到$s'$。
+
+\begin{itemize}[nosep]
+    \item \textbf{非周期性：}由于算法有正概率保持当前状态（例如，如果所有操作都失败），但通常进化算法满足非周期性，因为从任何状态到自身的转移概率为正。因此，链是非周期的。
+\end{itemize}
+
+由于马尔可夫链是不可约且非周期的，它是遍历的（ergodic），具有唯一的平稳分布。
+
+\textbf{步骤4:收敛到全局最优}
+
+定义事件$A_t = \{\mathbf{D}^t \cap S^* \neq \varnothing\}$表示第$t$代种群包含全局最优解。由于精英保留，一旦$A_t$发生，则对于所有$s \geq t$，$A_s$发生。因此，序列$P(A_t)$是单调递增的。
+
+从不可约性，从任何初始种群，存在有限步数$k$使得$P(A_k) > 0$。实际上，由于全局探索有正概率生成最优解，有$\lim_{t \to \infty} P(A_t) = 1$。这意味着算法几乎必然收敛到全局最优解。
+
+\textbf{证毕。}
+
+采用WNEA算法针对上节的FADet红外处理DAG任务进行仿真，图\ref{fig:4.7}展示了WNEA的收敛过程。
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.75\linewidth]{figures//method4/WNEA收敛情况.png}
+    \caption{WNEA收敛情况}
+    \label{fig:4.7}
+\end{figure}
+
+WNEA与IGA和GA对比结果如表\ref{4.4}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{WNEA与IGA、GA运行情况对比表}
+\label{4.4}
+\begin{tabular}{|C{4cm}|C{2.5cm}|C{2.5cm}|C{2.5cm}|}
+\hline
+\textbf{项目} & \textbf{WNEA} & \textbf{GA} & \textbf{IGA} \\
+\hline
+初始最优适应度     & 5865.34  & 6874.92  & 6067.02  \\
+\hline
+最优适应度        & 4378.34  & 5934.55  & 4749.81  \\
+\hline
+改进幅度          & 25.35\%  & 13.68\%  & 21.71\%  \\
+\hline
+收敛代数          & 15       & 16       & 16       \\
+\hline
+最终种群平均适应度  & 5242.05  & 6052.03  & 5102.70  \\
+\hline
+最终种群适应度标准差 & 123.24   & 63.41    & 189.48   \\
+\hline
+\end{tabular}
+\end{table}
+
+对模型运行5次求平均，结果如表\ref{4.5}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{WNEA、IGA与GA收敛情况对比表}
+\label{4.5}
+\begin{tabular}{|C{2cm}|C{3.5cm}|C{3.5cm}|C{3.5cm}|}
+\hline
+\textbf{项目} & \textbf{WNEA} & \textbf{GA} & \textbf{IGA} \\
+\hline
+目标值   & $3708.39 \pm 614.36$  & $4039.13 \pm 511.27$  & $3897.90 \pm 546.95$ \\
+\hline
+完成时间  & $3549.75 \pm 278.94$  & $4004.52 \pm 568.02$  & $3803.68 \pm 413.90$ \\
+\hline
+可靠性代价 & $3364.65 \pm 1293.62$ & $3881.11 \pm 1369.82$ & $3595.66 \pm 1262.96$ \\
+\hline
+功耗代价  & $4131.44 \pm 1097.43$ & $4214.46 \pm 638.71$  & $4247.26 \pm 380.67$ \\
+\hline
+\end{tabular}
+\end{table}
+
+表\ref{4.5}显示，WNEA与GA、IGA相比，计算时间为2.25秒，且综合目标值优于IGA，获得了更优的可靠性代价、功耗代价和综合目标值，执行时间显著优于IGA和GA算法，更适合星载DAG 任务的快速调度，验证了轻量化设计的有效性。
+
+\subsubsection{蒙特卡洛关键路径引导木联网进化算法}
+
+木联网进化轻量化算法虽然能化简计算难度，获得较好的收敛，但还是存在以下问题：
+
+1）其运行时间还是较长。在星载动态DAG运行时，如果在每次需要调度的星载时间当量内完成调度将造成较大的计算压力。有必要采用进一步综合优化的方式提升星载DAG任务的调度效率；
+
+2）进化算法虽然在搜索的解空间具有较好的广度搜索，但其对分配结果对DAG任务的纵向影响评估不足；虽然可以通过评估函数评估哪个解更优，但是难以评估现有分配对后续的影响动态性不足。
+
+蒙特卡洛树搜索（MCTS）\cite{Liu2019MCTSDAG}是一种启发式搜索算法，通常应用于博弈决策或者路径规划中，其基于树形分支，通过向下从根节点到叶子节点的分支随机搜索和回溯进行决策，包含选择（Selection）、扩展（Expansion）、模拟（Simulation）和回溯（Backpropagation）四个步骤，通过多次迭代逐渐集中在更优的调度决策上，在不确定环境下具有良好的表现，擅长在不确定环境下进行深度探索，但若直接应用于全局搜索则计算量过大。
+
+本文基于蒙特卡洛调度较好的深度探索能力，结合进化算法优良的广度探索能力，设计了一种蒙特卡洛关键路径引导木联网进化算法(MCCPUWA, Monte Carlo Critical Path Under WNEA Algorithm)，将木联网进化算法（WNEA）与蒙特卡洛树搜索（MCTS）相结合，以WNEA进行全局快速探索，对精英个体采用MCTS进行局部精细搜索，在保持轻量化优势的同时，提升调度方案的全局最优性。算法分为两个阶段：
+
+1）森林繁殖算法（WNEA）全局搜索：基于种群的进化全局探索，生成任务分配的概率知识；
+
+2）蒙特卡罗精细搜索（MCTS）：利用第一阶段的知识指导蒙特卡洛树搜索，进行精细化搜索。
+
+两阶段紧密耦合：森林繁殖算法输出任务-计算单元分配概率矩阵，该矩阵用于修正MCTS中的关键路径计算、任务排名以及动作选择启发式，从而实现知识引导的搜索。
+
+MCCPUWA算法如下所示：
+
+步骤1：初始化
+
+针对待调度子任务和可用计算单元进行初始化，种群初始化设置与WNEA一致。
+
+步骤2：WNEA全局探索
+
+采用WNEA算法进行进化，得到进化的子代种群。
+
+进化结束后，从种群中选取适应度的精英个体，统计每个任务分配给各计算单元的频率，归一化得到概率矩阵$S$。精英个体选择过多将导致算法运行时间过长，选择过小则减少了对MCTS的指导意义容易陷入局部最优解，本文根据仿真对比，选择前1/3种群作为精英群体。概率矩阵表示如下：
+\begin{equation}
+    \mathbf{S} = [S_{im}], i \in [1, length(S\_elite)], m \in [1, \mathit{NPA}]
+    \label{eq:4-25}
+\end{equation}
+\begin{equation}
+    S_{im} = AL_{im} / length(S\_elite)
+    \label{eq:4-26}
+\end{equation}
+
+其中，$AL_{im}$为精英群体中任务$i$分配给处理器$m$的次数，$length(S\_elite)$为精英群体$S\_elite$总数。该矩阵凝聚了森林繁殖发现的优秀分配模式，将用于指导第二阶段搜索。
+
+步骤3：精细化搜索
+
+MCTS需要较多的计算资源，本算法利用第一阶段提供的概率知识，利用概率矩阵$S$指导在解空间中进行定向搜索，仅选择部分有潜力的个体进行轻量化的MCTS迭代（例如$NT*5$），从根节点开始，选择具有最高访问次数或最高奖励的子节点，直到叶子节点，从而得到一个新的调度方案，如果新方案更优则替换，包括初始化MCTS和轻量化MCTS迭代两个内容：
+
+（1）初始化MCTS
+
+MCTS初始化中，包括关键路径与任务排名、动作选择启发式两个计算：
+
+1）关键路径与任务排名
+
+利用概率矩阵$\mathbf{S}$修正关键路径计算。首先计算任务$i$分配给处理器$m$的综合代价因子：
+\begin{equation}
+    f_{im} = \theta_r R_{im} + \theta_w Q_{im} + \theta_b B_{im}
+    \label{eq:4-27}
+\end{equation}
+
+则概率加权代价为：
+\begin{equation}
+    f_i^* = \sum_{m=1}^{\mathit{NPD}} f_{im} \times S_{im}
+    \label{eq:4-28}
+\end{equation}
+
+采用动态规划计算关键路径：从入口任务开始，递推计算每个任务的最大累计代
+价，最终得到关键路径集合$\mathbf{CP}$。同时计算向上排名：
+\begin{equation}
+    rank_u(i) = f_i^* + \max_{j \in succ(i)}(rank_u(j))
+    \label{eq:4-29}
+\end{equation}
+
+2）动作选择启发式
+
+在扩展和模拟阶段，从当前状态获取所有就绪任务（前驱均已分配），每个就绪任务可分配给任意处理器，构成动作集合$\mathbf{A} = \{(i,m)\}$。采用以下启发式评分函数选择最佳动作：
+\begin{equation}
+    \text{score}(i,m) =
+    \begin{cases}
+        f_{im} \times (1-S_{im}), & i \in \mathbf{CP} \\
+        rank_u(i) \times (1-S_{im}), & i \notin \mathbf{CP}
+    \end{cases}
+    \label{eq:4-30}
+\end{equation}
+
+针对关键路径中的子任务，仅考虑本身的综合评价因子，利于优先分配关键路径上的子任务；针对非关键路径的子任务，由于向前的路径已完成分配，计算评分的时候不仅考虑本身综合代价，还向后考虑全局路径的最大综合代价，防止仅考虑本身导致全局路径变大。
+
+评分$\text{score}$受WNEA计算的概率矩阵影响，WNEA计算后认为结果较好的子任务-计算单元分配结果会使得评分降低，影响MCTS更易选择该分配。
+
+如果单独使用$\text{score}$可能导致动作选择过于依赖启发式经验，而忽略当前状态的精确信息，因此在全局代价基础上补充局部实际代价得到最终综合得分：
+\begin{equation}
+    \text{score}_{final}(i,m) = \alpha \times \text{score}(i,m) + (1-\alpha) \times f_{im}
+    \label{eq:4-31}
+\end{equation}
+
+引入局部代价可以确保所选动作在当前状态下不会产生过高成本，避免启发式过度偏离优秀结果。权重系数$\alpha$是经验参数，决定了启发式与局部精度的相对重要性，经仿真，0.4是一个相对结果较好的数据，本文使用0.4作为权重系数。
+
+后续MCTS选择得分$\text{score}_{final}(i,m)$最小的动作执行。
+
+（2）轻量化MCTS 迭代
+
+每次迭代包含四步：
+
+1）选择（Selection）
+
+从根节点开始，选择子节点，直至到达叶子节点。
+
+2）扩展（Expansion）
+
+若叶子节点状态非终止（仍有就绪任务），则获取当前可执行动作集合（所有就绪任务与所有计算单元的组合）。调用森林繁殖指导的启发式关键路径综合评估选择最佳动作$\text{score}_{final}(i,m)$，并创建新子节点，并选择得分最低的动作，以偏向优质分配并平衡多目标。
+
+3）模拟（Simulation）
+
+从新节点状态开始，重复评估选择动作，直至所有任务调度完成，得到一个完整调度方案。评估该方案的目标函数值。
+
+4）回溯（Backpropagation）
+
+从新节点向上回溯，更新路径上所有节点的访问次数和累计目标值。
+
+每次模拟后，若新目标值优于全局最优，则更新最优调度及各项指标。
+
+若MCTS未找到有效解（目标值无穷大），则直接使用森林繁殖阶段的最优个体作为最终解，保证算法鲁棒性。
+
+该混合调度算法通过森林繁殖算法进行全局探索，生成任务分配的概率知识；再通过MCTS利用这些知识进行精细搜索，将种群进化的宏观信息与树搜索的微观探索有机结合。
+
+伪代码描述如表\ref{4.6}所示：
+
+
+\captionof{table}{MCCPUWA算法伪代码}
+\label{4.6}
+\begin{tcolorbox}[
+    title={\textbf{算法：MCCPUWA (Monte Carlo Critical Path Under WNEA Algorithm)算法：}},
+    fonttitle=\bfseries,
+    colback=white,
+    colframe=black,
+    coltitle=black,
+    colbacktitle=white,
+    boxrule=0.8pt,
+    titlerule=0.8pt,
+    sharp corners,
+    left=6pt, right=6pt, top=4pt, bottom=4pt,
+    breakable,
+]
+
+
+\textit{输入：} 
+    \begin{quote}
+    \textit{DAG\_task = $\{\tau_{us}^l\}$   \qquad   // 星载DAG任务集合} \\
+    \textit{sub\_tasks = $\{\tau_{bei}^j\}$  \qquad  // 子任务集合} \\
+    \textit{pred[-] succ[-] \qquad\quad   // 子任务前后继承关系} \\
+    \textit{PU = {P\_1, P\_2, \dots, P\_NP}  \quad  // 可用计算单元集合} \\
+    \textit{DAG\_deadline[l]  \qquad \quad  // DAG任务截止时间} \\
+    \textit{reliability\_req[l]  \qquad \quad  // 可靠性需求} \\
+    \textit{critical\_level[l] \qquad \quad   // 关键级别} \\
+    \textit{$\theta\_t$, $\theta\_p$, $\theta\_r$ \qquad \qquad \quad// 时间、功耗、可靠性权重因子} \\
+    \textit{$gn$  \qquad \qquad \qquad // 种群规模} \\
+    \textit{$pc$, $pm$  \qquad \qquad \quad // 交叉概率、变异概率} \\
+    \textit{$ger$ \qquad \qquad \qquad \qquad  // 最大迭代次数} \\
+    \textit{mcts\_iter\_ratio  \qquad  // MCTS迭代比例(如1/4)}
+    \end{quote}
+
+\textit{输出：} 
+    \begin{quote}
+    \textit{schedule  \qquad \quad  // 子任务调度方案} \\
+    \textit{makespan   \qquad \quad // DAG任务完成时间} \\
+    \textit{reliability  \qquad  \quad // 实际可靠度} \\
+    \textit{power  \qquad \qquad  // 功耗消耗}
+    \end{quote}
+    
+
+\textit{/* ============= 阶段1：预处理 ============== */} \\
+\textit{Function PreprocessDAG(DAG\_task, sub\_tasks, pred, succ):}
+\begin{quote}
+\textit{// 1.1 计算 DAG 拓扑路径} \\
+\textit{\textbf{for} each DAG\_task l:}
+\begin{quote}
+    \textit{// 从入口到出口计算所有路径} \\
+    \textit{LP[l] = FindAllPaths(l, entry\_node, exit\_node, pred, succ)} \\
+    \textit{NL\_max[l] = length(LP[l]) // 最大路径数量} \\
+    \textit{// 计算每条路径长度} \\
+    \textit{\textbf{for} each path in LP[l]:} 
+    \begin{quote}
+        \textit{path\_length[path] = CountNodes(path)}
+    \end{quote}
+\end{quote}
+
+\textit{// 1.2 轻量化容错复制 (LERFT 算法)} \\
+\textit{\textbf{for} each DAG\_task l:}
+    \begin{quote}
+    \textit{// 计算预估最低可靠度(所有子任务分配至最高性能单元 P\_h)} \\
+    \textit{RH[l] = 1.0} \\
+    \textit{\textbf{for} each sub\_task $j$ in sub\_tasks[l]:}
+        \begin{quote}
+        \textit{$R\_jh = 1 - (\lambda\_h + \xi\_h) \times W\_jh$ // 近似可靠度}\\
+        \textit{RH[$l$] = RH[$l$] × R\_jh}
+        \end{quote}
+        
+    \textit{// 若不满足可靠性需求，执行精确量化复制} \\
+    \textit{\textbf{if} RH[l] < reliability\_req[l]:} 
+        \begin{quote}
+        \textit{// 计算所需可靠度增益} \\
+        \textit{gain\_needed = reliability\_req[l] - RH[l]} \\
+        \textit{// 缩放因子（将浮点数转为整数用于动态规划）} \\
+        \textit{scale\_factor = 1000000} \\
+        \textit{$V_{needed}$ = ceil( scale\_factor $\times$ gain\_needed) } \\
+        \textit{// 计算每个子任务的可靠度增益贡献} \\
+        \textit{\textbf{for} each sub\_task $j$ in sub\_tasks[l]:}
+            \begin{quote}
+            \textit{gain\_j = ceil(scale\_factor $\times (\xi\_h \times W_jh$))} \\
+            \textit{$time\_j = W\_jh$ // 复制该子任务增加的时间} \\
+            \textit{store gain\_j, time\_j}
+            \end{quote}
+        \textit{// 动态规划求解最优复制子任务集合} \\
+        \textit{// DP[v] = 达到增益 v 所需的最小时间} \\
+        \textit{DP = array[0..$V_{needed}$] initialized to INF} \\
+        \textit{DP[0] = 0} \\
+        \textit{prev = array[0..$V_{needed}$] initialized to -1} \\
+        \textit{selected = array[0..$V_{needed}$] initialized to -1} \\
+        \textit{\textbf{for} each sub\_task j:} 
+            \begin{quote}
+            \textit{\textbf{for} $v = V_{needed}$ down to 0:}
+                \begin{quote}
+                \textit{\textbf{if} DP[v] < INF:}
+                    \begin{quote}
+                    \textit{new\_v = min(v + gain\_j, $V_{needed}$)} \\
+                    \textit{new\_time = DP[v] + time\_j} \\
+                    \textit{\textbf{if} new\_time < DP[new\_v]:}\\
+                        \quad\textit{DP[new\_v] = new\_time} \\
+                        \quad\textit{prev[new\_v] = v} \\
+                        \quad\textit{selected[new\_v] = j}  
+                    \end{quote}
+                \end{quote}
+            \end{quote}
+        \textit{// 回溯获取复制子任务列表} \\
+        \textit{\textbf{if} DP[$V_{needed}$] < INF:}
+            \begin{quote}
+            \textit{$v = V_{needed}$} \\
+            \textit{\textbf{while} v > 0 and prev[v] $\neq$  -1:}
+                \begin{quote}
+                \textit{j = selected[v]} \\
+                \textit{MarkForReplication(sub\_tasks[l][j])} \\
+                \textit{v = prev[v]}
+                \end{quote}
+            \end{quote}
+            \textit{\textbf{else:}}
+                \begin{quote}
+                \textit{// 无法满足可靠性要求，采用全复制策略} \\
+                \textit{MarkAllForReplication(sub\_tasks[l])}
+                \end{quote}
+            \end{quote}
+        \end{quote}
+    \textit{\textbf{return} LP, NL\_max, replication\_plan}
+    \end{quote}
+
+\textit{/* ============== 阶段2：初始化种群 ==================== */}\\
+\textit{Function InitializePopulation(sub\_tasks, NP, gn):}
+    \begin{quote}
+    \textit{population = []}    \\
+    \textit{\textbf{for} i = 1 to gn:}
+        \begin{quote}
+        \textit{// 每个个体表示子任务的调度优先级编码 }\\
+        \textit{individual = array[NT]  // NT为待调度子任务总数}\\
+        \textit{// 随机生成优先级排列（1..NT的排列）}\\
+        \textit{priorities = random\_permutation(1, NT)} \\
+        \textit{individual.priority = priorities}\\
+        \textit{// 基于优先级进行贪婪分配，生成初始调度方案 \\
+        individual.allocation = GreedyAllocate(priorities, sub\_tasks, PU) \\
+        // 计算适应度 \\
+        individual.fitness = CalculateFitness(individual, LP, $\theta\_t, \theta\_p, \theta\_r$) \\
+        // 记录个体状态 \\
+        individual.unimproved\_count = 0 \\
+        individual.generation = 0 \\
+        population.append(individual) }
+        \end{quote}
+    \textit{\textbf{return} population}
+    \end{quote}
+    
+Function GreedyAllocate(priorities, sub\_tasks, PU):
+    \begin{quote}
+    \textit{ allocation = array[NT] initialized to -1\\
+    ready\_queue = GetInitialReadyTasks(sub\_tasks)  // 无前驱的任务 \\
+    // 按优先级排序就绪队列 \\
+    sort(ready\_queue by priority[task\_id] ascending) \\
+    \textbf{while} ready\_queue is not empty:}
+        \begin{quote}
+       \textit{ task = pop\_first(ready\_queue)  // 取优先级最高的任务 \\
+        // 选择最优计算单元 \\
+        best\_k = -1 \\
+        best\_fitness = INF} \\
+        \textit{\textbf{for} each P\_k in PU:}
+            \begin{quote}
+            \textit{\textbf{if} IsSchedulable(task, P\_k, current\_schedule):}
+                \begin{quote}
+               \textit{ // 计算综合评估值\\
+                $f\_ik$ = ComputeComprehensiveMetric(task, P\_k, $\theta_t, \theta_p, \theta_r$)}\\
+                \textbf{if} f\_ik < best\_fitness:
+                    \begin{quote}
+                    \textit{best\_fitness = f\_ik\\
+                    best\_k = k}
+                    \end{quote}
+                \end{quote}
+            \end{quote}
+        \textit{\textbf{if} best\_k ≥ 0:}
+            \begin{quote}
+            \textit{allocation[task.id] = best\_k\\
+            UpdateSchedule(best\_k, task)\\
+            // 将新就绪的任务加入队列\\
+            new\_ready = GetNewReadyTasks(task, sub\_tasks, allocation)}\\
+            \textit{\textbf{for} each new\_task in new\_ready:}
+                \begin{quote}
+                \textit{\textbf{if} new\_task not in ready\_queue:}
+                    \begin{quote}
+                     \textit{ready\_queue.append(new\_task)}
+                    \end{quote}
+                \end{quote}
+            \textit{sort(ready\_queue by priority[task\_id] ascending)}   
+            \end{quote}
+        \end{quote}
+    \textit{\textbf{return} allocation}
+    \end{quote}
+
+\textit{/* ============== 阶段3：适应度计算 ==================== */}\\
+\textit{Function CalculateFitness(individual, LP, $θ\theta_t, \theta_p, \theta_r$):}
+    \begin{quote}
+    \textit{// 3.1 计算 DAG 完成时间 (makespan)} \\
+    \textit{finish\_times = array[NT] initialized to 0} \\
+    \textit{// 按拓扑顺序计算每个任务的完成时间} \\
+    \textit{sorted\_tasks = TopologicalSort(sub\_tasks)}
+    
+    \textit{\textbf{for} each task in sorted\_tasks:}
+        \begin{quote}
+        \textit{k = individual.allocation[task.id]}
+    
+        \textit{start\_time = 0} \\
+        \textit{// 考虑前驱任务} \\
+        \textit{\textbf{for} each pred\_task in task.pred:}
+            \begin{quote}
+            \textit{pred\_finish = finish\_times[pred\_task.id]} \\
+            \textit{// 考虑通信时间} \\
+            \textit{\textbf{if} individual.allocation[pred\_task.id] != k:}
+                \begin{quote}
+                \textit{comm\_delay = GetCommDelay(pred\_task, task, PU)} \\
+                \textit{start\_time = max(start\_time, pred\_finish + comm\_delay)}
+                \end{quote}
+            \textit{\textbf{else:}}
+                \begin{quote}
+                \textit{start\_time = max(start\_time, pred\_finish)}
+                \end{quote}
+            \end{quote}
+        \textit{// 考虑计算单元上的已有任务} \\
+        \textit{last\_finish = GetLastFinishTime(k, individual.allocation, finish\_times)} \\
+        \textit{start\_time = max(start\_time, last\_finish)} \\
+        \textit{// 任务执行时间} \\
+        \textit{exec\_time = GetExecTime(task, k)} \\
+        \textit{finish\_times[task.id] = start\_time + exec\_time}
+        \end{quote}
+    \textit{makespan = max(finish\_times)}
+    
+    \textit{// 3.2 计算可靠性代价} \\
+    \textit{reliability = 1.0} \\
+    \textit{\textbf{for} each task in sub\_tasks:}
+        \begin{quote}
+        \textit{k = individual.allocation[task.id]} \\
+        \textit{R\_ik = 1 - ($\lambda\_k + \zeta\_k$) $\times$ GetExecTime(task, k)} \\
+        \textit{reliability = reliability $\times$ R\_ik}
+        \end{quote}
+    \textit{RC = 1 - reliability  // 可靠性代价} \\
+    \textit{// 3.3 计算功耗代价} \\
+    \textit{power = 0} \\
+    \textit{for each P\_k in PU:}
+        \begin{quote}
+        \textit{tasks\_on\_k = GetTasksOnProcessor(k, individual.allocation)} \\
+        \textit{U\_k = sum(GetExecTime(task, k) for task in tasks\_on\_k) / makespan} \\
+        \textit{power += $U\_k \times \omega\_k + (1 - U\_k) \times \pi\_k$}
+        \end{quote}
+    \textit{PC = power / ($NP \times \omega\_e$)  // 归一化} \\
+    \textit{// 3.4 综合适应度（越小越好）} \\
+    \textit{TC = makespan / DAG\_deadline  // 时间代价归一化} \\
+    \textit{fitness = $\theta\_t \times TC + \theta\_r \times RC + \theta\_p \times PC$} \\
+    \textit{\textbf{return} fitness}
+    \end{quote}
+
+\textit{/* ============ 阶段4：木联网进化算法主循环 =============== */}
+
+\textit{Function WNEA\_Evolution(population, sub\_tasks, PU, LP, $\theta$\_t, $\theta$\_p, $\theta$\_r, pc, pm, ger):} 
+    \begin{quote}
+    \textit{history = []} \\
+    \textit{\textbf{for} gen = 1 to ger:}
+        \begin{quote}
+        \textit{// 4.1 生存环境评价（计算繁殖强度）} \\
+        \textit{avg\_fitness = mean([ind.fitness for ind in population])} \\
+        \textit{for each individual in population:}
+            \begin{quote}
+            \textit{// 计算繁殖强度 RS} \\
+            \textit{fit\_ratio = individual.fitness / avg\_fitness} \\
+            \textit{unimproved\_ratio = 1 - (individual.unimproved\_count / L)  // L为最大容忍未改进代数} \\
+            \textit{RS = 0.7 × fit\_ratio + 0.3 × unimproved\_ratio} \\
+            \textit{individual.RS = RS}
+            \end{quote}
+        \textit{// 4.2 分层繁殖策略} \\
+        \textit{new\_population = []} \\
+        \textit{// 阈值定义} \\
+        \textit{$\theta$\_high = 2.0   // 精英繁殖阈值} \\
+        \textit{$\theta$\_low = 0.5    // 探索繁殖阈值} \\
+        \textit{$\beta$ = 2          // 基础繁殖数量参数} \\
+        \textit{\textbf{for} each individual in population:}
+            \begin{quote}
+            \textit{\textbf{if} individual.RS > $\theta$\_high:}
+                \begin{quote}
+                \textit{// 精英个体：强化繁殖} \\
+                \textit{offspring\_count = max(1, floor($\beta$ × individual.RS))} \\
+                \textit{\textbf{for} i = 1 to offspring\_count:}
+                    \begin{quote}
+                    \textit{offspring = ReproduceElite(individual, sub\_tasks, PU, $\theta$\_t, $\theta$\_p, $\theta$\_r, pm)} \\
+                    \textit{new\_population.append(offspring)}
+                    \end{quote}
+                \end{quote}
+            \textit{\textbf{elif} individual.RS < $\theta$\_low:}
+                \begin{quote}
+                \textit{// 劣势个体：探索繁殖（反向学习）} \\
+                \textit{offspring = ReproduceExploration(individual, population, sub\_tasks, PU, $\theta$\_t, $\theta$\_p, $\theta$\_r, pm)} \\
+                \textit{new\_population.append(offspring)}
+                \end{quote}
+            \textit{\textbf{else:}}
+                \begin{quote}
+                \textit{// 平衡个体：精英引导交叉} \\
+                \textit{offspring = ReproduceBalanced(individual, population, sub\_tasks, PU, $\theta$\_t, $\theta$\_p, $\theta$\_r, pc, pm)} \\
+                \textit{new\_population.append(offspring)}
+                \end{quote}
+            \end{quote}
+        \textit{// 4.3 种群规模控制} \\
+        \textit{\textbf{if} length(new\_population) > gn:}
+            \begin{quote}
+            \textit{// 保留最优的gn个个体} \\
+            \textit{sort(new\_population by fitness ascending)} \\
+            \textit{new\_population = new\_population[0:gn]}
+            \end{quote}
+        \textit{// 4.4 更新种群} \\
+        \textit{population = new\_population} \\
+        \textit{// 4.5 记录历史最优} \\
+        \textit{best = min(population by fitness)} \\
+        \textit{history.append(best.fitness)} \\
+        \textit{// 4.6 更新未改进计数} \\
+        \textit{\textbf{if} gen > 1 and best.fitness >= history[gen-2]:}
+            \begin{quote}
+            \textit{\textbf{for} each ind in population:}
+                \begin{quote}
+                \textit{ind.unimproved\_count += 1}
+                \end{quote}
+            \end{quote}
+        \textit{\textbf{else:}}
+            \begin{quote}
+            \textit{\textbf{for} each ind in population:}
+                \begin{quote}
+                \textit{ind.unimproved\_count = 0}
+                \end{quote}
+            \end{quote}
+        \end{quote}
+    \textit{\textbf{return} population, history}
+    \end{quote}
+
+
+\textit{/* ================ 阶段5：繁殖操作 ==================== */} \\
+\textit{Function ReproduceElite(parent, sub\_tasks, PU, $\theta$\_t, $\theta$\_p, $\theta$\_r, pm):}
+    \begin{quote}
+    \textit{// 精英繁殖：保留优良基因，小范围变异} \\
+    \textit{child = Elite (max(1,NP$\times$ round(0.1/$RS_i$)))}
+    \end{quote}
+\textit{Function ReproduceBalanced(parent, population, sub\_tasks, PU, $\theta$\_t, $\theta$\_p, $\theta$\_r, pc, pm):}
+    \begin{quote}
+    \textit{// 平衡个体：精英引导交叉} \\
+    \textit{child =$X_i$}
+    \end{quote}
+    \textit{Function ReproduceExploration(parent, population, sub\_tasks, PU, $\theta$\_t, $\theta$\_p, $\theta$\_r, pm):}
+    \begin{quote}
+    \textit{// 劣势个体：探索繁殖（反向学习）} \\
+    \textit{\textbf{if} rand≥pc }
+        \begin{quote}
+        \textit{child = DBEST*}
+        \end{quote}
+    \textit{\textbf{else:}}
+        \begin{quote}
+        \textit{child = randperm(1,NP)}
+        \end{quote}
+    \end{quote}
+\textit{/* ============== 阶段6：MCTS局部优化 ================ */} \\
+\textit{Function MCTS\_Optimize(individual, sub\_tasks, PU, LP, $\theta$\_t, $\theta$\_p, $\theta$\_r, mcts\_iter):} 
+\begin{quote}
+\textit{// 将个体作为MCTS的根节点} \\
+\textit{root = MCTSNode(state=individual, parent=None)} \\
+\textit{\textbf{for} iter = 1 to mcts\_iter:}
+\begin{quote}
+\textit{// 6.1 选择（Selection）} \\
+\textit{node = root} \\
+\textit{path = [node]} \\
+\textit{\textbf{while} node.is\_fully\_expanded() and not node.is\_terminal():}
+\begin{quote}
+\textit{node = node.select\_best\_child()  // UCT公式选择} \\
+\textit{path.append(node)}
+\end{quote}
+\textit{// 6.2 扩展（Expansion）} \\
+\textit{\textbf{if} not node.is\_terminal():}
+\begin{quote}
+\textit{node = node.expand()  // 扩展一个子节点} \\
+\textit{path.append(node)}
+\end{quote}
+\textit{// 6.3 模拟（Simulation）} \\
+\textit{reward = Simulate(node, sub\_tasks, PU, LP, $\theta$\_t, $\theta$\_p, $\theta$\_r)} \\
+\textit{// 6.4 回溯（Backpropagation）} \\
+\textit{\textbf{for} each n in reversed(path):}
+\begin{quote}
+\textit{n.visits += 1} \\
+\textit{n.total\_reward += reward}
+\end{quote}
+\end{quote}
+\textit{// 从根节点选择最佳子节点} \\
+\textit{best\_child = root.select\_best\_child(exploration=False)} \\
+\textit{return best\_child.state}
+\end{quote}
+\textit{Function Simulate(node, sub\_tasks, PU, LP, $\theta$\_t, $\theta$\_p, $\theta$\_r):}
+\begin{quote}
+\textit{// 从当前节点状态开始随机模拟} \\
+\textit{current\_state = copy(node.state)} \\
+\textit{// 获取已调度任务和未调度任务} \\
+\textit{scheduled = GetScheduledTasks(current\_state)} \\
+\textit{unscheduled = GetUnscheduledTasks(current\_state, sub\_tasks)} \\
+\textit{// 随机完成剩余任务的调度} \\
+\textit{\textbf{while} unscheduled is not empty:}
+\begin{quote}
+\textit{// 随机选择一个就绪任务} \\
+\textit{ready = [t for t in unscheduled if all(p in scheduled for p in t.pred)]} \\
+\textit{\textbf{if} ready is empty:}
+\begin{quote}
+\textit{break  // 死锁，模拟失败}
+\end{quote}
+\textit{task = random\_choice(ready)} \\
+\textit{// 随机选择计算单元} \\
+\textit{available\_units = [k for k in 1..NP if IsSchedulableRandom(task, k)]} \\
+\textit{\textbf{if} available\_units is empty:}
+\begin{quote}
+\textit{\textbf{break}}
+\end{quote}
+\textit{k = random\_choice(available\_units)} \\
+\textit{// 分配任务} \\
+\textit{current\_state.allocation[task.id] = k} \\
+\textit{scheduled.append(task)} \\
+\textit{unscheduled.remove(task)}
+\end{quote}
+\textit{// 计算适应度作为奖励（越小越好，取倒数作为奖励）}
+\textit{\textbf{if} all tasks scheduled:}
+\begin{quote}
+\textit{fitness = CalculateFitness(current\_state, LP, $\theta$\_t, $\theta$\_p, $\theta$\_r)} \\
+\textit{reward = 1.0 / fitness  // 适应度越小，奖励越大}
+\end{quote}
+\textit{else:} 
+\begin{quote}
+\textit{reward = 0  // 调度失败}
+\end{quote}
+\textit{\textbf{return} reward}
+\end{quote}
+
+\textit{/* ================ 阶段7：主算法 ==================== */} \\
+\textit{Function MCCPUWA\_Schedule(DAG\_task, sub\_tasks, pred, succ, PU,  DAG\_deadline, reliability\_req, critical\_level, $\theta$\_t, $\theta$\_p, $\theta$\_r, gn, pc, pm, ger, mcts\_iter\_ratio):}
+\begin{quote}
+\textit{// 阶段1：预处理} \\
+\textit{LP, NL\_max, replication\_plan = PreprocessDAG(DAG\_task, sub\_tasks, pred, succ)} \\
+\textit{// 阶段2：多DAG任务排序（按关键级和截止时间）} \\
+\textit{sorted\_DAGs = SortDAGsByCriticalityAndDeadline(DAG\_task, critical\_level, DAG\_deadline)} \\
+\textit{final\_schedule = \{\}} \\
+\textit{\textbf{for} each DAG l in sorted\_DAGs:} 
+\begin{quote}
+\textit{// 获取当前DAG的子任务（考虑复制计划）} \\
+\textit{current\_subtasks = GetSubtasksWithReplication(sub\_tasks[l], replication\_plan[l])} \\
+\textit{NT = length(current\_subtasks)} \\
+\textit{// 阶段3：初始化种群（WNEA的1/3迭代次数）} \\
+\textit{wn\_initial\_iter = floor(ger / 3)} \\
+\textit{population = InitializePopulation(current\_subtasks, NP, gn)} \\
+\textit{// 阶段4：WNEA进化（部分迭代）} \\
+\textit{population, history = WNEA\_Evolution(population, current\_subtasks, PU, LP[l], } \\
+\textit{    $\theta$\_t, $\theta$\_p, $\theta$\_r, pc, pm, wn\_initial\_iter)        } \\
+\textit{// 阶段5：选择有潜力的个体进行MCTS优化} \\
+\textit{best\_individual = min(population by fitness)} \\
+\textit{// 计算MCTS迭代次数} \\
+\textit{mcts\_iter = max(10, floor(NT / mcts\_iter\_ratio))} \\
+\textit{// 对精英个体进行MCTS优化} \\
+\textit{optimized\_individual = MCTS\_Optimize(best\_individual, current\_subtasks, PU, LP[l], $\theta$\_t, $\theta$\_p, $\theta$\_r, mcts\_iter)        } \\
+\textit{// 如果优化后的个体更优，则采用} \\
+\textit{\textbf{if} optimized\_individual.fitness < best\_individual.fitness:}
+\begin{quote}
+\textit{best\_individual = optimized\_individual}
+\end{quote}
+\textit{// 阶段6：生成最终调度方案} \\
+\textit{schedule[l] = ExtractSchedule(best\_individual)} \\
+\textit{final\_schedule[l] = schedule[l]} \\
+\textit{// 更新计算单元状态（用于后续DAG）} \\
+\textit{UpdateProcessorState(PU, schedule[l])} 
+\end{quote}
+\textit{// 阶段7：计算结果指标} \\
+\textit{makespan = max(GetDAGMakespan(final\_schedule))} \\
+\textit{reliability = ComputeOverallReliability(final\_schedule)} \\
+\textit{power = ComputeOverallPower(final\_schedule)    } \\
+\textit{\textbf{return} final\_schedule, makespan, reliability, power}
+\end{quote}
+\textit{/* ==================== 辅助函数 ==================== */} \\
+\textit{Function IsSchedulable(task, P\_k, current\_schedule):}
+\begin{quote}
+\textit{// 检查任务在P\_k上是否可调度} \\
+\textit{// 考虑计算单元上的已有任务负载} \\
+\textit{tasks\_on\_k = GetTasksOnProcessor(k, current\_schedule)} \\
+\textit{total\_load = sum(W[j][k] for j in tasks\_on\_k)    } \\
+\textit{// 最坏响应时间检查} \\
+\textit{R\_ik = total\_load + GetExecTime(task, k)    } \\
+\textit{\textbf{return} R\_ik ≤ task.deadline}
+\end{quote}
+\textit{Function GetExecTime(task, k):}
+\begin{quote}
+\textit{// 获取任务在计算单元k上的执行时间} \\
+\textit{demand = task.o\_C + $\alpha$\_D\_C × task.o\_D + $\alpha$\_F\_C × task.o\_F} \\
+\textit{supply = PU[k].O\_C + $\alpha$\_D\_C × PU[k].O\_D + $\alpha$\_F\_C × PU[k].O\_F} \\
+\textit{\textbf{return} demand / supply}
+\end{quote}
+\textit{Function GetCommDelay(task\_from, task\_to, PU):}
+\begin{quote}
+\textit{// 计算两个任务之间的通信延时} \\
+\textit{k\_from = task\_from.allocation} \\
+\textit{k\_to = task\_to.allocation    } \\
+\textit{\textbf{if} k\_from == k\_to:}
+\begin{quote}
+\textit{\textbf{return} 0  // 同单元无通信延时    }
+\end{quote}
+\textit{// 查找路由路径} \\
+\textit{route = FindRoute(PU[k\_from].cn, PU[k\_to].cn)    } \\
+\textit{delay = 0} \\
+\textit{\textbf{for} each node in route:}
+\begin{quote}
+\textit{delay += (task\_from.c / node.c) + node.t\_d    }
+\end{quote}
+\textit{\textbf{return} delay}
+\end{quote}
+\textit{Function ComputeComprehensiveMetric(task, P\_k, $\theta$\_t, $\theta$\_p, $\theta$\_r):}
+\begin{quote}
+\textit{// 计算综合评估值} \\
+\textit{exec\_time = GetExecTime(task, k)} \\
+\textit{reliability = 1 - ($\lambda$\_k + $\zeta$\_k) × exec\_time} \\
+\textit{power = $\omega$\_k  // 简化    } \\
+\textit{// 归一化} \\
+\textit{time\_metric = exec\_time / task.deadline} \\
+\textit{rel\_metric = 1 - reliability} \\
+\textit{power\_metric = power / $\omega$\_e    } \\
+\textit{\textbf{return} $\theta$\_t × time\_metric + $\theta$\_r × rel\_metric + $\theta$\_p × power\_metric}
+\end{quote}
+
+\end{tcolorbox}
+\par  % 结束当前段落
+\setlength{\parindent}{2em}  % 重新设置缩进（按你文档的缩进值）
+
+MCCPUWA算法中，WNEA负责全局广度搜索但仅进化了原有WNEA算法的1/3，降低了对整个种群的世代评估，MCTS仅对有潜力的个体地点进行深度精细搜索跳出局部最优提高计算效率，可帮助算法跳出局部最优，从而找到更好的调度方案，同时大幅减少搜索时间。
+
+\textbf{定理4.4 MCCPUWA算法计算效率提升}
+
+设星载DAG任务调度问题实例为$I$，，包含$n$个子任务，可用计算单元数量为$m$，令${T_{WNEA}}(I)$为WNEA算法达到精度$\varepsilon$所需的期望计算时间，$T_{MCCPUWA}(I)$为MCCPUWA算法达到相同精度$\varepsilon$所需的期望计算时间。则存在常数$\gamma>0$，使得：
+\begin{equation}
+T_{MCCPUWA}\left(I\right)\leq\gamma\cdot\frac{T_{WNEA}\left(I\right)}{k}+O\left(k\cdot n\mathrm \log n\right)
+    \label{eq:4-32}
+\end{equation}
+
+其中，$k$为MCTS迭代次数，通常取$k = n/4$。当$n$足够大时，有：
+\begin{equation}
+T_{MCCPUWA}(I)<T_{WNEA}(I)
+    \label{eq:4-33}
+\end{equation}
+
+即MCCPUWA算法通过引入蒙特卡洛搜索，能够显著缩短计算时间。
+
+\textbf{证明：}
+
+\textbf{（1）计算复杂度降低}
+
+\textbf{引理4.4.1（WNEA时间复杂度）:}
+
+WNEA算法的时间复杂度为：
+
+\begin{equation}
+T_{\mathit{WNEA}}\begin{pmatrix}n\end{pmatrix}=O\begin{pmatrix}gn\cdot ger\cdot n^2\end{pmatrix}
+    \label{eq:4-34}
+\end{equation}
+
+其中，$gn$为种群规模，$ger$，$n$为子任务数量。
+
+\textbf{证明：}
+
+WNEA每代的主要操作包括：
+
+\begin{itemize}[nosep]
+    \item 适应度计算：$O(NT^2)$（需要遍历DAG路径，最坏情况下按照最大子任务数量计算）
+    \item 繁殖强度计算：$O(gn)$
+    \item 三层繁殖操作：$O(gn \cdot NT)$
+    \item 交叉变异：$O(gn \cdot NT)$
+\end{itemize}
+
+每代总复杂度最大为$O(gn \cdot n^2)$，迭代$ger$代，因此总复杂度为$O(gn \cdot ger \cdot n^2)$。
+
+\textbf{引理4.4.2（MCTS时间复杂度）:}
+
+单次MCTS迭代的时间复杂度为：
+
+\begin{equation}
+T_{MCTS}\begin{pmatrix}n\end{pmatrix}=O\begin{pmatrix}n\mathrm{log}n+n\cdot m\end{pmatrix}
+    \label{eq:4-35}
+\end{equation}
+
+其中，$m$为计算单元数量。
+
+\textbf{证明：}
+
+单次MCTS迭代包括：
+
+\begin{itemize}[nosep]
+    \item 选择（Selection）：沿树向下搜索，深度不超过$n$，每步UCT计算$O(\log n)$，共$O(n \log n)$；
+    \item 扩展（Expansion）：生成一个子节点，$O(1)$；
+    \item 模拟（Simulation）：随机完成剩余任务调度，最坏情况$O(n\cdot m)$；
+    \item 回溯（Backpropagation）：沿路径更新，$O(n)$。
+\end{itemize}
+
+因此单次迭代复杂度为$O(n \log n + n\cdot m)$。通常$m$为常数，故简化为 $O(n \log n + n)$。
+
+\textbf{引理4.4.3（MCCPUWA时间复杂度）：}
+
+MCCPUWA算法的时间复杂度为：
+
+\begin{equation}
+T_{\mathit{MCCPUWA}}\begin{pmatrix}n\end{pmatrix}=O\left(gn\cdot\frac{ger}{3}\cdot n^2+k\cdot n\mathrm{log}n\right)
+    \label{eq:4-36}
+\end{equation}
+
+其中第一项为WNEA部分（只迭代$ger/3$代），第二项为MCTS部分（$k$次迭代）。
+
+\textbf{证明：}
+
+MCCPUWA算法的时间主要由两部分组成：
+
+\begin{itemize}[nosep]
+    \item WNEA全局搜索：执行$ger/3$代，每代$O(gn\cdot n^2)$；
+    \item MCTS局部优化：每代对精英个体执行$k$次MCTS迭代，共$ger$，总$O(ger\cdot k\cdot n\log n)$；
+\end{itemize}
+
+但实际实现中，MCTS只对少数精英个体执行，且$k$通常取$n/4$，因此总复杂度为：
+\begin{equation}
+\begin{aligned}
+T_{\text{MCCPUWA}} &= O\!\left( gn \cdot \frac{ger}{3} \cdot n^2 + \frac{ger}{3} \cdot \frac{n}{4} \cdot n \log n \right) \\
+&= O\!\left( \frac{gn \cdot ger \cdot n^2}{3} + \frac{ger \cdot n^2 \log n}{12} \right) 
+\end{aligned} 
+    \label{eq:4-37}
+\end{equation}
+
+与WNEA的$O(gn \times ger \times n^2)$相比，当$ger$较大时，MCCPUWA的时间复杂度约为WNEA的$1/3$。
+
+\textbf{（2）收敛速度提升}
+
+\textbf{引理4.4.4（收敛速度比较）：}设WNEA算法的收敛速度为${v_{WNEA}}$（每代适应度改进量），MCCPUWA算法的收敛速度为${v_{MCCPUWA}}$。则存在常数$\beta  > 1$，使得：
+
+\begin{equation}
+\nu_{MCCPUWA}\geq\beta\cdot\nu_{WNEA}
+\label{eq:4-38}
+\end{equation}
+
+\textbf{证明：}
+
+1）MCTS的局部深度搜索
+
+WNEA每代通过交叉变异产生新个体，每次改进的幅度受限于基因重组的随机性。而MCTS通过模拟-回溯机制，能够有针对性地探索优质决策路径。对于当前最优个体${x_{best}}$，MCTS在其邻域内进行深度搜索，找到改进个体的概率远高于随机变异。
+
+设WNEA单次变异的改进概率为${p_{mut}}$，改进幅度期望为${\Delta _{mut}}$；MCTS单次迭代的改进概率为${p_{MCTS}}$，改进幅度期望为${\Delta _{MCTS}}$。由于MCTS具有导向性，有${p_{MCTS}} > {p_{mut}}$且${\Delta _{MCTS}} > {\Delta _{mut}}$。
+
+2）精英资源的聚焦分配
+
+WNEA将计算资源均匀分配给所有个体，而MCCPUWA将MCTS计算资源聚焦于精英个体。设种群中精英个体比例为$\eta$（通常$\eta= 0.1$），则MCCPUWA对精英个体的计算投入是WNEA的$1/\eta$倍。
+
+3）速度提升量化
+
+综合以上因素，收敛速度提升因子$\beta $可表示为：
+
+\begin{equation}
+\beta  = \frac{{{p_{MCTS}} \cdot {{\rm{\Delta }}_{MCTS}}}}{{{p_{mut}} \cdot {{\rm{\Delta }}_{mut}}}} \cdot \frac{1}{\eta }
+\label{eq:4-39}
+\end{equation}
+
+实验结果表明，对于典型DAG任务，$\beta $通常在3到10之间。
+
+\textbf{（3）精英选择策略的效率}
+
+\textbf{引理4.4.5（精英选择最优性）：}MCCPUWA算法选择繁殖强度最高的前$\eta$比例个体进行MCTS优化，能够在有限计算资源下获得最大的期望收益。
+
+\textbf{证明：}
+
+设个体${x_i}$的适应度为${f_i}$，其经过MCTS优化后的期望适应度为$E[{f_{i'}}]$。定义优化潜力${g_i} = {f_i} - E[{f_{i'}}]$。
+
+由繁殖强度定义：
+
+\begin{equation}
+R{S_i} = \alpha  \cdot \frac{{{f_i}}}{{{f_{avg}}}} + \left( {1 - \alpha } \right) \cdot \frac{{L - {m_i}}}{L}
+\label{eq:4-40}
+\end{equation}
+
+其中，${m_i}$为未改进代数。可以证明，$R{S_i}$与优化潜力${g_i}$正相关：
+
+\begin{itemize}[nosep]
+    \item 适应度越差的个体（${f_i}$大），改进空间越大；
+    \item 长期未改进的个体（${m_i}$大），陷入局部最优的可能性高，需要探索新区域。
+\end{itemize}
+
+因此，按$R{S_i}$降序选择精英个体，等价于选择期望收益最大的个体进行MCTS优化。由贪心策略的最优性，在计算资源有限的条件下，这种选择策略能够最大化整体收益。
+
+\textbf{（4）计算资源分配优化}
+
+\textbf{引理4.4.6（资源分配优化）： }MCCPUWA算法将计算资源在WNEA全局搜索和MCTS局部优化之间进行最优分配，使得在总计算时间$T$内获得的解质量最高。
+
+\textbf{证明：}
+
+设总计算时间为$T$，分配给WNEA的时间为${T_W}$，分配给MCTS的时间为${T_M} = T - {T_W}$。设解质量$Q$为${T_W}$和${T_M}$的函数：
+
+\begin{equation}
+Q\left( {{T_W},{T_M}} \right) = {Q_W}\left( {{T_W}} \right) + {Q_M}\left( {{T_M}} \right)
+\label{eq:4-41}
+\end{equation}
+
+其中，${Q_W}$为WNEA贡献的质量提升，${Q_M}$为MCTS贡献的质量提升。
+
+由边际效用递减规律，${Q_W}$和${Q_M}$均为凹函数。最优分配满足：
+
+\begin{equation}
+\frac{{\partial {Q_W}}}{{\partial {T_W}}} = \frac{{\partial {Q_M}}}{{\partial {T_M}}}
+\label{eq:4-42}
+\end{equation}
+
+MCCPUWA算法通过以下机制近似实现最优分配：
+
+\begin{itemize}[nosep]
+    \item WNEA迭代$ger/3$代，对应${T_W} \approx T/3$；
+    \item MCTS迭代$k \cdot ger$次，对应${T_M} \approx 2T/3$。
+\end{itemize}
+
+这种分配比例（1:2）基于大量实验经验得出，能够在大多数情况下接近最优分配。
+
+由引理4.4.1-4.4.3，MCCPUWA的时间复杂度约为WNEA的$1/3$，即：
+
+\begin{equation}
+{T_{MCCPUWA}}\left( n \right) \approx \frac{1}{3}{T_{WNEA}}\left( n \right) + O\left( {k \cdot n{\rm{log}}n} \right)
+\label{eq:4-43}
+\end{equation}
+
+由引理4.4.4，MCCPUWA的收敛速度是WNEA的$\beta $倍。要达到相同精度$\varepsilon $，WNEA需要迭代$ge{r_{WNEA}}$代，MCCPUWA需要迭代$ge{r_{MCCPUWA}}$，满足：
+
+\begin{equation}
+\frac{{ge{r_{WNEA}}}}{{ge{r_{MCCPUWA}}}} = \beta
+\label{eq:4-44}
+\end{equation}
+
+因此，达到相同精度所需的时间比为：
+
+\begin{equation}
+\frac{{{T_{MCCPUWA}}}}{{{T_{WNEA}}}} = \frac{1}{{3\beta }} + \frac{{O\left( {k \cdot n{\rm{log}}n} \right)}}{{{T_{WNEA}}}}
+\label{eq:4-45}
+\end{equation}
+
+当$n$足够大时，${T_{WNEA}} = O(gn \cdot ger \cdot {n^2})$占主导，第二项可忽略，故：
+
+\begin{equation}
+\frac{{{T_{MCCPUWA}}}}{{{T_{WNEA}}}} \approx \frac{1}{{3\beta }} < 1(if\beta  > 1/3)
+\label{eq:4-46}
+\end{equation}
+
+由引理4.4.4，$\beta  > 1$，因此$1/(3\beta ) < 1/3 < 1$，所以${T_{MCCPUWA}} < {T_{WNEA}}$。
+
+\textbf{证毕。}
+
+实际运行过程中，MCCPUWA实际无法减少到WNEA运行时间的1/3，是由于程序中循环判断更新任务队列、更新计算资源、更新待调度任务等占据了时间导致，但仍然可以得出MCCPUWA算法计算效率提升的结论。
+
+采用MCCPUWA算法针对上节的FADet红外处理DAG任务进行仿真，对模型运行5次求平均，结果如表\ref{4.7}所示：
+
+\begin{table}[htbp]
+\centering
+\caption{MCCPUWA与WNEA、IGA、GA运行情况对比表}
+\label{4.7}
+\begin{tabular}{|c|c|c|c|c|}
+\hline
+\textbf{项目} & \textbf{MCCPUWA} & \textbf{WNEA} & \textbf{GA} & \textbf{IGA} \\
+\hline
+目标值     & $3672.38 \pm 651.98$  & $3826.29 \pm 678.99$  & $5319.39 \pm 1172.59$ & $4059.34 \pm 836.62$ \\
+\hline
+时间代价   & $3408.99 \pm 366.73$  & $3382.07 \pm 112.37$  & $4340.66 \pm 581.67$  & $3494.39 \pm 344.39$ \\
+\hline
+可靠性代价 & $3230.47 \pm 958.21$  & $3463.42 \pm 1112.56$ & $4911.52 \pm 1604.52$ & $3535.23 \pm 773.77$ \\
+\hline
+功耗代价   & $4245.98 \pm 1077.97$ & $4411.27 \pm 1034.87$ & $6216.64 \pm 1735.06$ & $4865.92 \pm 1361.76$ \\
+\hline
+执行时间（秒） & $0.86 \pm 0.06$    & $2.02 \pm 0.73$       & $5.16 \pm 0.46$       & $5.22 \pm 0.34$ \\
+\hline
+\end{tabular}
+\end{table}
+
+表\ref{4.7}显示，WNEA广度搜索有余但深度不足，MCCPUWA将WNEA全局搜索与MCTS局部深度优化相结合，在达到相同求解精度时计算时间仅为WNEA的42.6\%，实现了深度与广度的协同优化，与定理4.4的理论分析一致，验证了其在计算效率上的提升，获得了较优的可靠性代价、功耗代价和综合目标值，更适合星载DAG任务的快速调度。
+
+
+
+
+
